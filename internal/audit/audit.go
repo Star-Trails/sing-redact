@@ -126,7 +126,7 @@ func isSensitiveField(key, container string, parent *jsonx.Value) bool {
 		kind, ok := parent.At([]any{"type"})
 		return ok && ((key == "key" && kind.Str == "ikev2-server") || (key != "key" && kind.Str == "hysteria"))
 	}
-	if key == "public_key" || key == "certificate_public_key_sha256" || key == "client_certificate_public_key_sha256" || key == "key_type" || key == "key_direction" || key == "host_key_algorithms" {
+	if key == "public_key" || key == "certificate_public_key_sha256" || key == "client_certificate_public_key_sha256" || key == "key_type" || key == "key_direction" || key == "host_key_algorithms" || key == "verify_client_key" {
 		return false
 	}
 	return secretKey.MatchString(key)

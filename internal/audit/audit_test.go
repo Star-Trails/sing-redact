@@ -94,3 +94,27 @@ func TestScanAllowsExpectedPublicMaterialOutsideStrict(t *testing.T) {
 		t.Fatalf("strict audit findings = %#v, want two fingerprints", findings)
 	}
 }
+
+func TestScanAllowsDERPVerifyClientKeyPublicMaterial(t *testing.T) {
+	const publicKey = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	root, err := jsonx.Parse([]byte(`{"services":[{"type":"derp","verify_client_key":["` + publicKey + `"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"credentials", "share"} {
+		if findings := Scan(root, mode); len(findings) != 0 {
+			t.Fatalf("%s audit rejected verify_client_key: %#v", mode, findings)
+		}
+	}
+	strictFindings := Scan(root, "strict")
+	if len(strictFindings) != 1 || strictFindings[0].Category != "SUSPICIOUS_HIGH_ENTROPY" {
+		t.Fatalf("strict unredacted findings = %#v, want one SUSPICIOUS_HIGH_ENTROPY", strictFindings)
+	}
+	redacted, err := jsonx.Parse([]byte(`{"services":[{"type":"derp","verify_client_key":["<REDACTED:FINGERPRINT>"]}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findings := Scan(redacted, "strict"); len(findings) != 0 {
+		t.Fatalf("strict audit rejected redacted verify_client_key: %#v", findings)
+	}
+}

@@ -50,3 +50,26 @@ func TestDashboardVariants(t *testing.T) {
 		}
 	}
 }
+
+func TestDERPVerifyClientKey(t *testing.T) {
+	const publicKey = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	input := `{"services":[{"type":"derp","verify_client_key":["` + publicKey + `"]}]}`
+	for _, mode := range []Mode{ModeCredentials, ModeShare, ModeStrict} {
+		root, out := sanitize(t, input, mode)
+		if mode == ModeStrict {
+			if strings.Contains(out, publicKey) || !strings.Contains(out, "<REDACTED:FINGERPRINT>") {
+				t.Fatalf("strict mishandled verify_client_key: %s", out)
+			}
+		} else {
+			if !strings.Contains(out, publicKey) {
+				t.Fatalf("%s altered verify_client_key: %s", mode, out)
+			}
+		}
+		if findings := audit.Scan(root, string(mode)); len(findings) != 0 {
+			t.Fatalf("%s audit findings = %#v", mode, findings)
+		}
+		if _, again := sanitize(t, out, mode); again != out {
+			t.Fatalf("%s is not idempotent: %s", mode, again)
+		}
+	}
+}
