@@ -16,13 +16,13 @@ Pre-built standalone binaries for Linux, macOS and Windows (`amd64` and `arm64`)
 
 ```bash
 # Linux (amd64)
-curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.3.0/sing-redact-v0.3.0-linux-amd64.tar.gz \
-  | tar -xz --strip-components=1 sing-redact-v0.3.0-linux-amd64/sing-redact
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.4.0/sing-redact-v0.4.0-linux-amd64.tar.gz \
+  | tar -xz --strip-components=1 sing-redact-v0.4.0-linux-amd64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 
 # macOS (arm64)
-curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.3.0/sing-redact-v0.3.0-darwin-arm64.tar.gz \
-  | tar -xz --strip-components=1 sing-redact-v0.3.0-darwin-arm64/sing-redact
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.4.0/sing-redact-v0.4.0-darwin-arm64.tar.gz \
+  | tar -xz --strip-components=1 sing-redact-v0.4.0-darwin-arm64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 ```
 
@@ -84,7 +84,7 @@ sing-redact config.json --stdout --report > safe.json
 sing-redact config.json --gitleaks
 ```
 
-`sing-redact hook antigravity [--mode MODE]` handles Antigravity `PreToolUse` and `SessionStart` hook JSON on stdin/stdout for `sing-redact-agy`. It redacts matching sing-box JSON/JSONC files in-process into a `0600` cache directory under `PLUGIN_DATA` and returns `decision: "deny"` with exit code `0` on residual audit findings or errors.
+`sing-redact hook antigravity [--mode MODE]` handles Antigravity `PreToolUse` and `SessionStart` hook JSON on stdin/stdout for the bundled plugin under `agy-plugin/`. It redacts matching sing-box JSON/JSONC files in-process into a `0600` cache directory under `PLUGIN_DATA` and returns `decision: "deny"` with exit code `0` on residual audit findings or errors.
 
 By default `config.json` writes to `config.redacted.json`; passing the input path as `-o` is rejected. `--stdin` writes to stdout unless `-o` is given. File output is written to a temporary file in the target directory, synced, and committed atomically (`MoveFileExW` on Windows, `os.Rename` on Unix).
 
@@ -94,6 +94,16 @@ By default `config.json` writes to `config.redacted.json`; passing the input pat
 - `1`: `--check` found sensitive or suspicious data
 - `2`: invalid arguments, I/O error, JSON syntax error or runtime failure
 - `3`: residual audit found suspicious data (output blocked unless `--allow-suspicious` is passed)
+
+## Antigravity plugin
+
+Each release archive bundles `agy-plugin/` with `hooks.json` (a `PreToolUse` hook on `read_file` and `view_file` plus a `SessionStart` check for missing or outdated binaries) and `rules/AGENTS.md`. After installing `sing-redact` on `PATH` and extracting the archive (no Node.js, Bun or other script runtime is required):
+
+```bash
+agy plugin install ./agy-plugin
+```
+
+See [agy-plugin/README.md](agy-plugin/README.md) for configuration and behaviour details.
 
 ## sing-box coverage
 

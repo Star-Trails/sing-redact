@@ -21,7 +21,7 @@ import (
 )
 
 const (
-	Version          = "0.3.0"
+	Version          = "0.4.0"
 	PolicyVersion    = "sing-box 1.15.0-beta.7"
 	PolicyCommit     = "1914b7044e237153661c19205a4f9f9fc525354d"
 	PolicySchemaDate = "2026-12-28"
