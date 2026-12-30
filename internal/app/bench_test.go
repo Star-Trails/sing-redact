@@ -81,7 +81,7 @@ func buildSyntheticConfig(outbounds, rules, hosts int, withComments bool) []byte
 	// Endpoints section
 	b.WriteString(`  "endpoints": [` + "\n")
 	b.WriteString(`    {"type": "wireguard", "tag": "wg-0", "address": ["10.10.0.2/32", "fd00:10::2/128"], "private_key": "WG_PRIV_SYNTHETIC", "peers": [{"address": "wg.synthetic.invalid", "port": 51820, "public_key": "WG_PUB_SYNTHETIC", "pre_shared_key": "WG_PSK_SYNTHETIC", "allowed_ips": ["10.0.0.0/8"], "reserved": [1, 2, 3]}]},` + "\n")
-	b.WriteString(`    {"type": "tailscale", "tag": "ts-0", "state_directory": "/var/lib/tailscale", "auth_key": "tskey-auth-synthetic-1234567890", "control_url": "https://control.synthetic.invalid/?token=ts-tok", "hostname": "router-01", "exit_node": "exit.synthetic.invalid"}` + "\n")
+	b.WriteString(`    {"type": "tailscale", "tag": "ts-0", "state_directory": "/var/lib/tailscale", "auth_key": "TAILSCALE_AUTH_KEY_SYNTHETIC", "control_url": "https://control.synthetic.invalid/?token=ts-tok", "hostname": "router-01", "exit_node": "exit.synthetic.invalid"}` + "\n")
 	b.WriteString("  ],\n")
 
 	// Route section
