@@ -2,17 +2,19 @@ package jsonx
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
-	moejson "github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/ojson"
 	"github.com/MoeForge/moego/regexp"
 	"github.com/tailscale/hujson"
 )
+
+const maxParseDepth = 1000
 
 type Kind uint8
 
@@ -31,123 +33,170 @@ type Member struct {
 }
 
 type Value struct {
-	Kind Kind
-	Obj  []Member
-	Arr  []*Value
-	Str  string
-	Num  json.Number
-	Bool bool
+	Kind     Kind
+	Obj      []Member
+	Arr      []*Value
+	Str      string
+	Num      json.Number
+	Bool     bool
+	ojsonRes ojson.Result
+	hasOJSON bool
 }
 
+// Parse accepts standard JSON as well as sing-box JSONC (//, /* */, trailing commas)
+// and hash (#) comments. It rejects invalid syntax and duplicate object keys while
+// preserving member order, exact number literals, and an ojson root view for traversal.
 func Parse(input []byte) (*Value, error) {
-	standard, err := hujson.Standardize(stripHashComments(input))
+	standard, err := standardize(input)
 	if err != nil {
 		return nil, errors.New("invalid JSON syntax")
 	}
-	decoder := json.NewDecoder(bytes.NewReader(standard))
-	decoder.UseNumber()
-	value, err := decodeValue(decoder)
+	res := ojson.ParseBytes(standard)
+	if !res.Exists() {
+		return nil, errors.New("invalid JSON syntax")
+	}
+	value, err := fromOJSON(res, 0)
 	if err != nil {
 		return nil, errors.New("invalid JSON syntax")
 	}
-	if _, err = decoder.Token(); err != io.EOF {
-		return nil, errors.New("invalid JSON syntax")
-	}
+	value.ojsonRes = res
+	value.hasOJSON = true
 	return value, nil
 }
 
-func decodeValue(decoder *json.Decoder) (*Value, error) {
-	token, err := decoder.Token()
+func standardize(input []byte) ([]byte, error) {
+	if utf8.Valid(input) && ojson.ValidBytes(input) {
+		return input, nil
+	}
+	standard, err := hujson.Standardize(stripHashComments(input))
 	if err != nil {
 		return nil, err
 	}
-	switch value := token.(type) {
-	case nil:
-		return &Value{Kind: Null}, nil
-	case bool:
-		return &Value{Kind: Bool, Bool: value}, nil
-	case string:
-		return &Value{Kind: String, Str: value}, nil
-	case json.Number:
-		return &Value{Kind: Number, Num: value}, nil
-	case json.Delim:
-		switch value {
-		case '{':
-			result := &Value{Kind: Object}
-			seen := make(map[string]struct{})
-			for decoder.More() {
-				keyToken, keyErr := decoder.Token()
-				if keyErr != nil {
-					return nil, keyErr
-				}
-				key, ok := keyToken.(string)
-				if !ok {
-					return nil, errors.New("object key is not a string")
-				}
-				if _, exists := seen[key]; exists {
-					return nil, errors.New("duplicate object key")
-				}
-				seen[key] = struct{}{}
-				child, childErr := decodeValue(decoder)
-				if childErr != nil {
-					return nil, childErr
-				}
-				result.Obj = append(result.Obj, Member{Key: key, Value: child})
-			}
-			if _, err = decoder.Token(); err != nil {
-				return nil, err
-			}
-			return result, nil
-		case '[':
-			result := &Value{Kind: Array}
-			for decoder.More() {
-				child, childErr := decodeValue(decoder)
-				if childErr != nil {
-					return nil, childErr
-				}
-				result.Arr = append(result.Arr, child)
-			}
-			if _, err = decoder.Token(); err != nil {
-				return nil, err
-			}
-			return result, nil
-		}
+	if !utf8.Valid(standard) || !ojson.ValidBytes(standard) {
+		return nil, errors.New("invalid JSON syntax")
 	}
-	return nil, fmt.Errorf("unsupported JSON token")
+	return standard, nil
 }
 
-func (v *Value) Any() any {
-	switch v.Kind {
-	case Null:
-		return nil
-	case Bool:
-		return v.Bool
-	case String:
-		return v.Str
-	case Number:
-		return v.Num
-	case Array:
-		result := make([]any, len(v.Arr))
-		for index, child := range v.Arr {
-			result[index] = child.Any()
-		}
-		return result
-	case Object:
-		result := make(map[string]any, len(v.Obj))
-		for _, member := range v.Obj {
-			result[member.Key] = member.Value.Any()
-		}
-		return result
-	default:
-		panic("unknown JSON kind")
+func fromOJSON(res ojson.Result, depth int) (*Value, error) {
+	if depth > maxParseDepth {
+		return nil, errors.New("maximum JSON nesting depth exceeded")
 	}
+	switch res.Type {
+	case ojson.Null:
+		return &Value{Kind: Null}, nil
+	case ojson.True:
+		return &Value{Kind: Bool, Bool: true}, nil
+	case ojson.False:
+		return &Value{Kind: Bool, Bool: false}, nil
+	case ojson.String:
+		return &Value{Kind: String, Str: res.Str}, nil
+	case ojson.Number:
+		return &Value{Kind: Number, Num: json.Number(res.Raw)}, nil
+	case ojson.JSON:
+		if res.IsObject() {
+			result := &Value{Kind: Object}
+			var seen map[string]struct{}
+			var parseErr error
+			res.ForEach(func(key, val ojson.Result) bool {
+				k := key.Str
+				if seen == nil {
+					for i := range result.Obj {
+						if result.Obj[i].Key == k {
+							parseErr = errors.New("duplicate object key")
+							return false
+						}
+					}
+					if len(result.Obj) >= 8 {
+						seen = make(map[string]struct{}, len(result.Obj)+8)
+						for i := range result.Obj {
+							seen[result.Obj[i].Key] = struct{}{}
+						}
+						seen[k] = struct{}{}
+					}
+				} else {
+					if _, exists := seen[k]; exists {
+						parseErr = errors.New("duplicate object key")
+						return false
+					}
+					seen[k] = struct{}{}
+				}
+				child, err := fromOJSON(val, depth+1)
+				if err != nil {
+					parseErr = err
+					return false
+				}
+				result.Obj = append(result.Obj, Member{Key: k, Value: child})
+				return true
+			})
+			if parseErr != nil {
+				return nil, parseErr
+			}
+			return result, nil
+		}
+		if res.IsArray() {
+			result := &Value{Kind: Array}
+			var parseErr error
+			res.ForEach(func(_, val ojson.Result) bool {
+				child, err := fromOJSON(val, depth+1)
+				if err != nil {
+					parseErr = err
+					return false
+				}
+				result.Arr = append(result.Arr, child)
+				return true
+			})
+			if parseErr != nil {
+				return nil, parseErr
+			}
+			return result, nil
+		}
+	}
+	return nil, errors.New("unsupported JSON token")
+}
+
+// OJSON returns an ojson.Result view of v without re-serializing when v came
+// directly from Parse and has not been mutated. For programmatically built or
+// mutated values, it serializes once on demand and caches the result.
+func (v *Value) OJSON() (ojson.Result, error) {
+	if v == nil {
+		return ojson.Result{}, errors.New("nil JSON value")
+	}
+	if v.hasOJSON {
+		return v.ojsonRes, nil
+	}
+	compact, err := v.MarshalCompact()
+	if err != nil {
+		return ojson.Result{}, err
+	}
+	res := ojson.ParseBytes(compact)
+	if !res.Exists() {
+		return ojson.Result{}, errors.New("failed to materialize ojson view")
+	}
+	v.ojsonRes = res
+	v.hasOJSON = true
+	return res, nil
+}
+
+// InvalidateOJSON clears any cached ojson view after in-place mutations.
+func (v *Value) InvalidateOJSON() {
+	if v == nil {
+		return
+	}
+	v.ojsonRes = ojson.Result{}
+	v.hasOJSON = false
 }
 
 func (v *Value) Clone() *Value {
 	if v == nil {
 		return nil
 	}
-	clone := *v
+	clone := Value{
+		Kind: v.Kind,
+		Str:  v.Str,
+		Num:  v.Num,
+		Bool: v.Bool,
+	}
 	if v.Kind == Object {
 		clone.Obj = make([]Member, len(v.Obj))
 		for index, member := range v.Obj {
@@ -163,9 +212,19 @@ func (v *Value) Clone() *Value {
 	return &clone
 }
 
+func (v *Value) MarshalCompact() ([]byte, error) {
+	var output bytes.Buffer
+	encoder := json.NewEncoder(&output)
+	encoder.SetEscapeHTML(false)
+	if err := encodeCompact(&output, encoder, v); err != nil {
+		return nil, err
+	}
+	return output.Bytes(), nil
+}
+
 func (v *Value) MarshalIndent() ([]byte, error) {
 	var output bytes.Buffer
-	encoder := moejson.NewEncoder(&output)
+	encoder := json.NewEncoder(&output)
 	encoder.SetEscapeHTML(false)
 	if err := encodeValue(&output, encoder, v, 0); err != nil {
 		return nil, err
@@ -174,7 +233,52 @@ func (v *Value) MarshalIndent() ([]byte, error) {
 	return output.Bytes(), nil
 }
 
-func encodeValue(output *bytes.Buffer, encoder *moejson.Encoder, value *Value, depth int) error {
+func encodeCompact(output *bytes.Buffer, encoder *json.Encoder, value *Value) error {
+	if value == nil {
+		return errors.New("nil JSON value")
+	}
+	switch value.Kind {
+	case Null:
+		output.WriteString("null")
+	case Bool:
+		output.WriteString(strconv.FormatBool(value.Bool))
+	case Number:
+		output.WriteString(value.Num.String())
+	case String:
+		return writeJSONString(output, encoder, value.Str)
+	case Array:
+		output.WriteByte('[')
+		for index, child := range value.Arr {
+			if index > 0 {
+				output.WriteByte(',')
+			}
+			if err := encodeCompact(output, encoder, child); err != nil {
+				return err
+			}
+		}
+		output.WriteByte(']')
+	case Object:
+		output.WriteByte('{')
+		for index, member := range value.Obj {
+			if index > 0 {
+				output.WriteByte(',')
+			}
+			if err := writeJSONString(output, encoder, member.Key); err != nil {
+				return err
+			}
+			output.WriteByte(':')
+			if err := encodeCompact(output, encoder, member.Value); err != nil {
+				return err
+			}
+		}
+		output.WriteByte('}')
+	default:
+		return errors.New("unknown JSON kind")
+	}
+	return nil
+}
+
+func encodeValue(output *bytes.Buffer, encoder *json.Encoder, value *Value, depth int) error {
 	if value == nil {
 		return errors.New("nil JSON value")
 	}
@@ -233,7 +337,7 @@ func encodeValue(output *bytes.Buffer, encoder *moejson.Encoder, value *Value, d
 	return nil
 }
 
-func writeJSONString(output *bytes.Buffer, encoder *moejson.Encoder, value string) error {
+func writeJSONString(output *bytes.Buffer, encoder *json.Encoder, value string) error {
 	if err := encoder.Encode(value); err != nil {
 		return err
 	}
@@ -243,7 +347,9 @@ func writeJSONString(output *bytes.Buffer, encoder *moejson.Encoder, value strin
 }
 
 func writeIndent(output *bytes.Buffer, depth int) {
-	output.WriteString(strings.Repeat("  ", depth))
+	for range depth {
+		output.WriteString("  ")
+	}
 }
 
 func (v *Value) At(path []any) (*Value, bool) {

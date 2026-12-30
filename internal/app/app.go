@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/MoeForge/moego/json"
 	"github.com/Star-Trails/sing-redact/internal/audit"
 	"github.com/Star-Trails/sing-redact/internal/jsonx"
 	"github.com/Star-Trails/sing-redact/internal/output"

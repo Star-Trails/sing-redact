@@ -26,7 +26,7 @@ The executable:
 
 - **100% Offline & Private**: Runs entirely locally and transmits no configuration content over the network.
 - **Zero Telemetry**: No tracking, phone-home, or analytics.
-- **Embedded jq Engine**: Embeds its redaction policy with [`github.com/itchyny/gojq`](https://github.com/itchyny/gojq); no system `jq` installation required.
+- **Native Go Policy Engine**: Traverses configuration documents directly in Go with [`github.com/MoeForge/moego/ojson`](https://github.com/MoeForge/moego) (using `moego/json` for serialization and `moego/regexp` for pattern matching); no `jq` or external runtime required.
 - **Extended JSON Support**: Accepts JSONC comments (`//`, `/* */`), hash comments (`#`), and trailing commas used by sing-box.
 - **Structure & Graph Preservation**: Preserves object key ordering, array ordering, value types, ports, tags, ALPN, multiplexing, and routing graph references.
 - **Deterministic Placeholder Mapping**: Replaces endpoints and identities with stable, RFC-reserved documentation values (`redacted.example`, `192.0.2.1`, etc.).

@@ -8,7 +8,7 @@ The policy targets the sing-box release dated 2026-12-28.
 - Configuration documentation: <https://sing-box.sagernet.org/configuration/>
 - Option structs: [`option/`](https://github.com/SagerNet/sing-box/tree/1914b7044e237153661c19205a4f9f9fc525354d/option)
 
-The jq policy classifies values using the complete JSON path, root section, parent object, parent `type`, key, and value type. Go applies type-preserving replacements, deterministic mappings, URL parsing, ordered serialization, and a second audit. `tag`, `outbound`, `inbound`, `detour`, DNS-server references, rule-set references, HTTP-client references, certificate-provider references, and network-namespace references remain unchanged by default.
+The native Go policy traverses the standardized JSON document in document order with `github.com/MoeForge/moego/ojson` and classifies values using the complete JSON path, root section, parent object, parent `type`, key, and value type. It applies type-preserving replacements, deterministic mappings, URL parsing, ordered serialization via `github.com/MoeForge/moego/json`, and a second in-memory audit without repeated JSON roundtrips. `tag`, `outbound`, `inbound`, `detour`, DNS-server references, rule-set references, HTTP-client references, certificate-provider references, and network-namespace references remain unchanged by default.
 
 ## Disclosure modes
 
