@@ -7,6 +7,7 @@ sing-redact config.json
 sing-redact config.json --mode strict
 sing-redact --stdin --stdout < config.json > safe.json
 sing-redact config.json --check
+sing-redact hook antigravity [--mode MODE]
 ```
 
 ## Install
@@ -82,6 +83,8 @@ sing-redact config.json --stdout --report > safe.json
 # Run optional local gitleaks check on the redacted output when gitleaks is in PATH
 sing-redact config.json --gitleaks
 ```
+
+`sing-redact hook antigravity [--mode MODE]` handles Antigravity `PreToolUse` and `SessionStart` hook JSON on stdin/stdout for `sing-redact-agy`. It redacts matching sing-box JSON/JSONC files in-process into a `0600` cache directory under `PLUGIN_DATA` and returns `decision: "deny"` with exit code `0` on residual audit findings or errors.
 
 By default `config.json` writes to `config.redacted.json`; passing the input path as `-o` is rejected. `--stdin` writes to stdout unless `-o` is given. File output is written to a temporary file in the target directory, synced, and committed atomically (`MoveFileExW` on Windows, `os.Rename` on Unix).
 

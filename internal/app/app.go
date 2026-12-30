@@ -13,6 +13,7 @@ import (
 
 	"github.com/MoeForge/moego/json"
 	"github.com/Star-Trails/sing-redact/internal/audit"
+	"github.com/Star-Trails/sing-redact/internal/hook"
 	"github.com/Star-Trails/sing-redact/internal/jsonx"
 	"github.com/Star-Trails/sing-redact/internal/output"
 	"github.com/Star-Trails/sing-redact/internal/redact"
@@ -53,6 +54,9 @@ func New() *App {
 }
 
 func (a *App) Run(arguments []string) int {
+	if len(arguments) > 0 && arguments[0] == "hook" {
+		return a.runHook(arguments[1:])
+	}
 	options, err := parseArguments(arguments)
 	if err != nil {
 		fmt.Fprintf(a.Stderr, "error: %v\n\n", err)
@@ -301,6 +305,65 @@ func binaryName() string {
 	return "sing-redact"
 }
 
+func (a *App) runHook(arguments []string) int {
+	if len(arguments) == 0 {
+		fmt.Fprintln(a.Stderr, "error: missing hook target")
+		fmt.Fprintln(a.Stderr)
+		writeHookUsage(a.Stderr)
+		return 2
+	}
+	if arguments[0] == "-h" || arguments[0] == "--help" {
+		writeHookUsage(a.Stdout)
+		return 0
+	}
+	if arguments[0] != "antigravity" {
+		fmt.Fprintf(a.Stderr, "error: unknown hook target %s\n\n", arguments[0])
+		writeHookUsage(a.Stderr)
+		return 2
+	}
+	var modeFlag string
+	for index := 1; index < len(arguments); index++ {
+		argument := arguments[index]
+		switch {
+		case argument == "-h" || argument == "--help":
+			writeHookUsage(a.Stdout)
+			return 0
+		case argument == "--mode":
+			index++
+			if index >= len(arguments) {
+				fmt.Fprintln(a.Stderr, "error: missing value after --mode")
+				fmt.Fprintln(a.Stderr)
+				writeHookUsage(a.Stderr)
+				return 2
+			}
+			modeFlag = arguments[index]
+		case strings.HasPrefix(argument, "--mode="):
+			modeFlag = strings.TrimPrefix(argument, "--mode=")
+		default:
+			fmt.Fprintf(a.Stderr, "error: unknown option %s\n\n", argument)
+			writeHookUsage(a.Stderr)
+			return 2
+		}
+	}
+	return hook.RunAntigravity(a.Stdin, a.Stdout, a.Stderr, hook.AntigravityOptions{
+		Mode:       modeFlag,
+		PluginData: os.Getenv("PLUGIN_DATA"),
+		EnvMode:    os.Getenv("SING_REDACT_MODE"),
+		Version:    Version,
+	})
+}
+
+func writeHookUsage(writer io.Writer) {
+	bin := binaryName()
+	fmt.Fprintf(writer, `Usage:
+  %s hook antigravity [--mode MODE]
+
+Options:
+      --mode MODE   Override disclosure mode (credentials, share, or strict)
+  -h, --help        Show this help
+`, bin)
+}
+
 func writeUsage(writer io.Writer) {
 	bin := binaryName()
 	fmt.Fprintf(writer, `sing-redact - local, schema-aware sing-box configuration redaction
@@ -308,6 +371,7 @@ func writeUsage(writer io.Writer) {
 Usage:
   %s config.json [options]
   %s --stdin [--stdout | -o safe.json]
+  %s hook antigravity [--mode MODE]
   %s --version
 
 Options:
@@ -322,7 +386,7 @@ Options:
       --gitleaks          Run optional local gitleaks audit when installed
   -h, --help              Show this help
       --version           Show tool and policy versions
-`, bin, bin, bin)
+`, bin, bin, bin, bin)
 }
 
 type gitleaksFinding struct {

@@ -227,3 +227,57 @@ func TestDERPVerifyClientKeyAllowed(t *testing.T) {
 		}
 	}
 }
+
+func TestHookAntigravityRouting(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	helpApp := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr}
+	if code := helpApp.Run([]string{"hook", "--help"}); code != 0 || !strings.Contains(stdout.String(), "hook antigravity") {
+		t.Fatalf("hook --help: code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	badApp := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr}
+	if code := badApp.Run([]string{"hook", "unknown"}); code != 2 {
+		t.Fatalf("hook unknown: code=%d, want 2", code)
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	missingApp := &App{Stdin: strings.NewReader(""), Stdout: &stdout, Stderr: &stderr}
+	if code := missingApp.Run([]string{"hook"}); code != 2 {
+		t.Fatalf("hook (no target): code=%d, want 2", code)
+	}
+
+	dir := t.TempDir()
+	pluginData := filepath.Join(dir, "plugin-data")
+	t.Setenv("PLUGIN_DATA", pluginData)
+	t.Setenv("SING_REDACT_MODE", "")
+	cfgPath := filepath.Join(dir, "config.json")
+	cfg := `{"outbounds":[{"type":"vless","server":"keep-in-creds.invalid","uuid":"bf000d23-0752-40b4-affe-68f7707a9661","tls":{"enabled":true,"server_name":"sni-camo.invalid","reality":{"enabled":true,"public_key":"FAKE_PUB"}}}]}`
+	if err := os.WriteFile(cfgPath, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	payload := `{"toolCall":{"name":"read_file","args":{"Path":"` + filepath.ToSlash(cfgPath) + `"}}}`
+
+	stdout.Reset()
+	stderr.Reset()
+	defaultApp := &App{Stdin: strings.NewReader(payload), Stdout: &stdout, Stderr: &stderr}
+	if code := defaultApp.Run([]string{"hook", "antigravity"}); code != 0 || !strings.Contains(stdout.String(), `"overwrite"`) {
+		t.Fatalf("hook antigravity: code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+
+	stdout.Reset()
+	stderr.Reset()
+	strictApp := &App{Stdin: strings.NewReader(payload), Stdout: &stdout, Stderr: &stderr}
+	if code := strictApp.Run([]string{"hook", "antigravity", "--mode", "strict"}); code != 0 || !strings.Contains(stdout.String(), `"overwrite"`) {
+		t.Fatalf("hook antigravity --mode strict: code=%d stdout=%s stderr=%s", code, stdout.String(), stderr.String())
+	}
+	entries, err := os.ReadDir(filepath.Join(pluginData, "cache"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 2 {
+		t.Fatalf("expected separate cache entries for share and strict, got %d", len(entries))
+	}
+}
