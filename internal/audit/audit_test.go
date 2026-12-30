@@ -32,6 +32,16 @@ func TestScanFindsResidualSecretsWithoutValues(t *testing.T) {
 	}
 }
 
+func TestScanBetaCredentials(t *testing.T) {
+	root, err := jsonx.Parse([]byte(`{"endpoints":[{"type":"netbird","setup_key":"user-123"},{"type":"ikev2-server","key":["raw"]}],"key":"public"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findings := Scan(root, "share"); len(findings) != 2 {
+		t.Fatalf("unexpected findings: %v", findings)
+	}
+}
+
 func TestScanAcceptsToolPlaceholders(t *testing.T) {
 	root, err := jsonx.Parse([]byte(`{"password":"<REDACTED:PASSWORD>","token":"<REDACTED:TOKEN>","server":"redacted.example","uuid":"00000000-0000-4000-8000-000000000000"}`))
 	if err != nil {

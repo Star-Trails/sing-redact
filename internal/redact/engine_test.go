@@ -40,6 +40,34 @@ func stringAt(t *testing.T, root *jsonx.Value, path ...any) string {
 	return value.Str
 }
 
+func TestBetaEndpoints(t *testing.T) {
+	input := `{"endpoints":[
+		{"type":"netbird","tag":"nb","setup_key":"user-123","management_url":"https://mgmt.invalid","extra_dns_labels":["private-label"],"name":"vpn0"},
+		{"type":"ikev2-server","key":["key-line"],"local_id":"private-id","dns":["10.1.2.3"]},
+		{"type":"sstp-client","identity":"eap-id","password":"user-private","host":"vpn.invalid"}],
+		"dns":{"servers":[{"type":"netbird","tag":"resolver","endpoint":"nb"}],"rules":[{"ip_match_ptr":true,"dns_server_address":{"resolver":["10.2.3.4"]},"dns_search_domain":{"resolver":"office.invalid"}}]},
+		"outbounds":[{"type":"tailcat","derp_servers":["relay.invalid",{"server":"relay2.invalid","server_port":443}]}]}`
+	for _, mode := range []Mode{ModeCredentials, ModeShare, ModeStrict} {
+		root, out := sanitize(t, input, mode)
+		for _, secret := range []string{"user-123", "key-line", "user-private", "eap-id"} {
+			if strings.Contains(out, secret) {
+				t.Errorf("%s retained %s", mode, secret)
+			}
+		}
+		for _, endpoint := range []string{"mgmt.invalid", "private-label", "vpn0", "private-id", "10.1.2.3", "vpn.invalid", "10.2.3.4", "office.invalid", "relay.invalid", "relay2.invalid"} {
+			if strings.Contains(out, endpoint) != (mode == ModeCredentials) {
+				t.Errorf("%s mishandled %s", mode, endpoint)
+			}
+		}
+		if stringAt(t, root, "dns", "servers", 0, "endpoint") != "nb" || !strings.Contains(out, `"ip_match_ptr": true`) || strings.Count(out, `"resolver"`) != 3 || !strings.Contains(out, `"server_port": 443`) {
+			t.Errorf("%s changed references or options: %s", mode, out)
+		}
+		if _, again := sanitize(t, out, mode); again != out {
+			t.Errorf("%s changed on second pass", mode)
+		}
+	}
+}
+
 func TestVLESSModeMatrix(t *testing.T) {
 	input := `{"outbounds":[{"type":"vless","tag":"proxy","server":"node.secret.example","server_port":443,"uuid":"bf000d23-0752-40b4-affe-68f7707a9661"}]}`
 	credentials, _ := sanitize(t, input, ModeCredentials)

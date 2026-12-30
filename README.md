@@ -60,11 +60,11 @@ Download the latest release for your architecture and place it in your `PATH`:
 
 ```bash
 # Example for Linux (x86_64)
-curl -sL https://github.com/Star-Trails/sing-redact/releases/latest/download/sing-redact-v0.1.0-linux-amd64.tar.gz | tar -xz
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.2.0/sing-redact-v0.2.0-linux-amd64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.2.0-linux-amd64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 
 # Example for macOS (Apple Silicon)
-curl -sL https://github.com/Star-Trails/sing-redact/releases/latest/download/sing-redact-v0.1.0-darwin-arm64.tar.gz | tar -xz
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.2.0/sing-redact-v0.2.0-darwin-arm64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.2.0-darwin-arm64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 ```
 
@@ -221,11 +221,10 @@ sing-redact config.json --gitleaks
 
 Policy research target:
 
-- **Target Line**: sing-box `1.14.0 testing`
-- **Branch**: `testing`
-- **Commit**: [`df34f5068b961fe3390a61eb3e773ad9bf4d98e2`](https://github.com/SagerNet/sing-box/commit/df34f5068b961fe3390a61eb3e773ad9bf4d98e2)
-- **Policy Snapshot Date**: `2026-08-31`
-- **Official Schema**: [`docs/schema.json`](https://github.com/SagerNet/sing-box/blob/df34f5068b961fe3390a61eb3e773ad9bf4d98e2/docs/schema.json)
+- **Target Line**: sing-box `1.15.0-beta.7`
+- **Commit**: [`1914b7044e237153661c19205a4f9f9fc525354d`](https://github.com/SagerNet/sing-box/commit/1914b7044e237153661c19205a4f9f9fc525354d)
+- **Policy Snapshot Date**: `2026-12-28`
+- **Official Schema**: [`docs/schema.json`](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/docs/schema.json)
 - **Documentation**: <https://sing-box.sagernet.org/configuration/>
 
 Check your compiled binary's snapshot:

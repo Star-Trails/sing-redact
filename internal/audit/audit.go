@@ -11,12 +11,13 @@ import (
 )
 
 var (
-	privateKeyPEM = regexp.MustCompile(`-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----`)
-	obviousJWT    = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
-	highEntropy   = regexp.MustCompile(`^[A-Za-z0-9+/=_-]+$`)
-	secretKey     = regexp.MustCompile(`(?i)(^|_)(password|passwd|passphrase|secret|credential|token|cookie|private_key|pre_shared_key|static_key|client_key|account_key|auth_key|api_key|access_key_secret|security_token|zone_token|origin_ca_key|mac_key|pin|psk|userkey)(_|$)`)
-	sensitiveQ    = regexp.MustCompile(`(?i)(^|[_-])(password|passwd|passphrase|secret|credential|token|cookie|api[_-]?key|auth|authorization|access[_-]?key)([_-]|$)`)
-	secretPrefix  = regexp.MustCompile(`(?i)^(sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AKIA[A-Z0-9]{16}|tskey-[a-z0-9_-]{16,}|cf[a-z0-9_-]{24,})$`)
+	credentialPlaceholder = regexp.MustCompile(`^<REDACTED:(PASSWORD|PRIVATE_KEY|PSK|KEY|SECRET|TOKEN|COOKIE|AUTHORIZATION|CREDENTIAL|PATH)>$`)
+	privateKeyPEM         = regexp.MustCompile(`-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----`)
+	obviousJWT            = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
+	highEntropy           = regexp.MustCompile(`^[A-Za-z0-9+/=_-]+$`)
+	secretKey             = regexp.MustCompile(`(?i)(^|_)(password|passwd|passphrase|secret|credential|token|cookie|private_key|pre_shared_key|static_key|client_key|account_key|auth_key|api_key|access_key_secret|security_token|zone_token|origin_ca_key|mac_key|pin|psk|userkey)(_|$)`)
+	sensitiveQ            = regexp.MustCompile(`(?i)(^|[_-])(password|passwd|passphrase|secret|credential|token|cookie|api[_-]?key|auth|authorization|access[_-]?key)([_-]|$)`)
+	secretPrefix          = regexp.MustCompile(`(?i)^(sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AKIA[A-Z0-9]{16}|tskey-[a-z0-9_-]{16,}|cf[a-z0-9_-]{24,})$`)
 )
 
 func Scan(root *jsonx.Value, mode string) []report.Finding {
@@ -31,7 +32,7 @@ func walk(value *jsonx.Value, path []any, container, mode string, findings *[]re
 		for _, member := range value.Obj {
 			memberPath := appendPath(path, member.Key)
 			normalized := strings.ReplaceAll(strings.ToLower(member.Key), "-", "_")
-			if isSensitiveField(normalized) && hasUnredactedScalar(member.Value) {
+			if (isSensitiveField(normalized) || (normalized == "key" && isIKEv2Server(value))) && hasUnredactedScalar(member.Value) {
 				*findings = append(*findings, report.Finding{Category: "CREDENTIAL_REMAINS", Path: jsonx.FormatPath(memberPath)})
 			}
 			if isHeaderContainer(container) && isSensitiveHeader(member.Key) && hasUnredactedScalar(member.Value) {
@@ -82,7 +83,8 @@ func isExpectedPublicMaterial(path []any, mode string) bool {
 	switch key {
 	case "public_key", "host_key", "certificate_public_key_sha256", "client_certificate_public_key_sha256",
 		"peer_fingerprint", "fingerprint", "certificate", "certificates", "client_certificate",
-		"mca_certificate", "certificate_authority":
+		"mca_certificate", "certificate_authority", "certificate_sha256", "client_certificate_sha256",
+		"server_public_key", "server_disco_key", "verify_client_key":
 		return true
 	case "config":
 		return pathContains(path, "ech")
@@ -109,11 +111,16 @@ func pathContains(path []any, expected string) bool {
 	return false
 }
 
+func isIKEv2Server(value *jsonx.Value) bool {
+	kind, ok := value.At([]any{"type"})
+	return ok && kind.Str == "ikev2-server"
+}
+
 func isSensitiveField(key string) bool {
 	if key == "public_key" || key == "certificate_public_key_sha256" || key == "client_certificate_public_key_sha256" || key == "key_type" || key == "key_direction" || key == "host_key_algorithms" {
 		return false
 	}
-	return secretKey.MatchString(key)
+	return key == "setup_key" || secretKey.MatchString(key)
 }
 
 func isHeaderContainer(value string) bool {
@@ -128,7 +135,7 @@ func isSensitiveHeader(key string) bool {
 func hasUnredactedScalar(value *jsonx.Value) bool {
 	switch value.Kind {
 	case jsonx.String:
-		return value.Str != "" && !isPlaceholder(value.Str)
+		return value.Str != "" && !credentialPlaceholder.MatchString(value.Str)
 	case jsonx.Array:
 		for _, child := range value.Arr {
 			if hasUnredactedScalar(child) {

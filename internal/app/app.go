@@ -20,10 +20,10 @@ import (
 )
 
 const (
-	Version          = "0.1.0"
-	PolicyVersion    = "sing-box 1.14.0 testing"
-	PolicyCommit     = "df34f5068b961fe3390a61eb3e773ad9bf4d98e2"
-	PolicySchemaDate = "2026-08-31"
+	Version          = "0.2.0"
+	PolicyVersion    = "sing-box 1.15.0-beta.7"
+	PolicyCommit     = "1914b7044e237153661c19205a4f9f9fc525354d"
+	PolicySchemaDate = "2026-12-28"
 	maxInputSize     = 64 << 20
 )
 

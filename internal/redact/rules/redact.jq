@@ -125,23 +125,26 @@ def is_strict_process($key): member($key; ["process_name", "process_path", "proc
 def is_strict_package($key): member($key; ["package_name", "package_name_regex", "include_package", "exclude_package"]);
 def is_strict_fingerprint($key): member($key; [
   "public_key", "certificate_public_key_sha256", "client_certificate_public_key_sha256",
-  "peer_fingerprint", "fingerprint", "host_key", "reserved"
+  "peer_fingerprint", "fingerprint", "host_key", "reserved", "certificate_sha256", "client_certificate_sha256",
+  "server_public_key", "server_disco_key", "verify_client_key"
 ]);
 def is_certificate_content($key): member($key; [
   "certificate", "certificates", "client_certificate", "mca_certificate", "certificate_authority"
 ]);
 
 def content_decision($value):
-  if (($value | type) != "string") or is_placeholder($value) then null
+  if ($value | type) != "string" then null
   elif ($value | test("-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----")) then {action:"PRIVATE_KEY", category:"PRIVATE_KEY"}
   elif ($value | test("^eyJ[A-Za-z0-9_-]*\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$")) then {action:"TOKEN", category:"CREDENTIAL"}
   else null end;
 
 def field_decision($mode; $path; $container; $key0; $value; $parent):
   normalize_key($key0) as $key |
-  if is_placeholder($value) then null
-  elif (header_decision($mode; $container; $key0)) != null then header_decision($mode; $container; $key0)
-  elif (content_decision($value)) != null then content_decision($value)
+  (header_decision($mode; $container; $key0) // content_decision($value)) as $early |
+  if $early != null then $early
+  elif ($key == "key" and parent_type($parent) == "ikev2-server") then {action:"PRIVATE_KEY", category:"PRIVATE_KEY"}
+  elif ($key == "setup_key" and leafish($value)) then {action:"CREDENTIAL", category:"CREDENTIAL"}
+  elif ($key == "identity" and root_section($path) == "endpoints") then {action:"IDENTITY", category:"IDENTITY"}
   elif (($key == "uuid") and leafish($value)) then {action:"UUID", category:"CREDENTIAL"}
   elif (($key == "short_id") and leafish($value)) then {action:"SHORT_ID", category:"CREDENTIAL"}
   elif (is_password_key($key) and leafish($value)) then {action:"PASSWORD", category:"CREDENTIAL"}
@@ -158,11 +161,20 @@ def field_decision($mode; $path; $container; $key0; $value; $parent):
   elif (is_auth_username($path; $key; $parent) and leafish($value)) then {action:"IDENTITY", category:"IDENTITY"}
   elif (is_url_key($key) and leafish($value)) then
     if ($mode == "strict") then {action:"URL_STRICT", category:"URL"}
-    elif (($mode == "share") and member($key; ["server_url", "control_url"])) then {action:"URL_ENDPOINT", category:"ENDPOINT"}
+    elif (($mode == "share") and member($key; ["server_url", "control_url", "management_url", "derp_map_url"])) then {action:"URL_ENDPOINT", category:"ENDPOINT"}
     else {action:"URL_SANITIZE", category:"URL"} end
   elif (($value | type) == "string" and ($value | contains("://"))) then {action:"URL_SANITIZE", category:"URL"}
   elif ($mode == "credentials") then null
   elif (($value | type) == "object") then null
+  elif $container == "dns_server_address" then {action:"NETWORK", category:"LOCAL_NETWORK"}
+  elif $container == "dns_search_domain" then {action:"DOMAIN", category:"IDENTITY"}
+  elif ($key == "derp_servers" and ($value | type) == "string") or ($container == "derp_servers" and $key == "server") then {action:"ENDPOINT", category:"ENDPOINT"}
+  elif ($key == "name" and root_section($path) == "endpoints" and ($path | length) == 2) then {action:"IDENTITY", category:"IDENTITY"}
+  elif ($key == "host" and parent_type($parent) == "sstp-client") then {action:"ENDPOINT", category:"ENDPOINT"}
+  elif ($key == "dns" and root_section($path) == "endpoints") or member($key; ["wins", "allowed_routes"]) then {action:"NETWORK", category:"LOCAL_NETWORK"}
+  elif member($key; ["extra_dns_labels", "split_dns_domains", "search_domains"]) and root_section($path) == "endpoints" then {action:"DOMAIN", category:"IDENTITY"}
+  elif member($key; ["local_id", "remote_id"]) then {action:"IDENTITY", category:"IDENTITY"}
+  elif $key == "gateway_mac_address" then {action:"MAC", category:"IDENTITY"}
   elif (($key == "server") and is_endpoint_server($path; $parent)) then {action:"ENDPOINT", category:"ENDPOINT"}
   elif member($key; ["exit_node", "relay_server_static_endpoints", "stun_servers"]) then {action:"ENDPOINT", category:"ENDPOINT"}
   elif is_share_identity($path; $key) then {action:"IDENTITY", category:"IDENTITY"}
@@ -221,6 +233,8 @@ def scan($mode; $path; $container):
     ] | add // []
   elif ($node | type) == "array" then
     [to_entries[] | . as $entry | $entry.value | scan($mode; $path + [$entry.key]; $container)] | add // []
+  elif $mode != "credentials" and $container == "derp_servers" and ($node | type) == "string" then
+    [{kind:"value", path:$path, action:"ENDPOINT", category:"ENDPOINT"}]
   else [] end;
 
 scan($mode; []; "")

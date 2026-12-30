@@ -3,8 +3,8 @@ module github.com/Star-Trails/sing-redact
 go 1.27.0
 
 require (
-	github.com/itchyny/gojq v0.12.17
-	github.com/tailscale/hujson v0.0.0-20260302212456-ecc657c15afd
+	github.com/itchyny/gojq v0.12.21
+	github.com/tailscale/hujson v0.0.0-20261214173757-8cf2fc3ee7af
 )
 
-require github.com/itchyny/timefmt-go v0.1.6 // indirect
+require github.com/itchyny/timefmt-go v0.1.9 // indirect

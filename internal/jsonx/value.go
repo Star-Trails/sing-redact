@@ -124,13 +124,7 @@ func (v *Value) Any() any {
 	case String:
 		return v.Str
 	case Number:
-		if integer, err := v.Num.Int64(); err == nil {
-			return integer
-		}
-		if floating, err := v.Num.Float64(); err == nil {
-			return floating
-		}
-		return v.Num.String()
+		return v.Num
 	case Array:
 		result := make([]any, len(v.Arr))
 		for index, child := range v.Arr {

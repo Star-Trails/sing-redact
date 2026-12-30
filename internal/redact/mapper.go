@@ -151,7 +151,7 @@ func isOwnPlaceholder(value string) bool {
 	if value == "00000000-0000-4000-8000-000000000000" || value == "0000000000000000" || value == "redacted.example" || value == "redacted@example.com" {
 		return true
 	}
-	if strings.HasSuffix(value, ".redacted.example") || strings.HasPrefix(value, "redacted-process") || strings.HasPrefix(value, "com.example.redacted") || strings.HasPrefix(value, "interface-") || strings.HasPrefix(value, "user-") || strings.HasPrefix(value, "wifi-") {
+	if mappedPlaceholder.MatchString(value) {
 		return true
 	}
 	if address, err := netip.ParseAddr(value); err == nil {
@@ -163,6 +163,7 @@ func isOwnPlaceholder(value string) bool {
 	return ownMACPattern.MatchString(value)
 }
 
+var mappedPlaceholder = regexp.MustCompile(`^(?:(?:domain|host|sni)-[0-9]+(?:-[0-9]+)?\.redacted\.example|redacted-process(?:-[0-9]+)?|com\.example\.redacted[0-9]*|(?:interface|wifi)-[0-9]+|user-[0-9]+(?:@redacted\.example)?)$`)
 var ownMACPattern = regexp.MustCompile(`(?i)^02:00:00:00:[0-9a-f]{2}:[0-9a-f]{2}$`)
 
 func (m *Mapper) replace(action string, value *jsonx.Value) bool {
@@ -202,10 +203,13 @@ func (m *Mapper) replace(action string, value *jsonx.Value) bool {
 	if value.Kind == jsonx.Bool {
 		return false
 	}
-	if value.Kind != jsonx.String || isOwnPlaceholder(value.Str) {
+	if value.Kind != jsonx.String {
 		return false
 	}
 	original := value.Str
+	if memberAction(action, "IDENTITY", "PROCESS", "PACKAGE", "WIFI", "MAC", "DOMAIN") && isOwnPlaceholder(original) {
+		return false
+	}
 	replacement := original
 	switch action {
 	case "PASSWORD":

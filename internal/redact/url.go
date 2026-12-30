@@ -9,9 +9,6 @@ import (
 var sensitiveQueryKey = regexp.MustCompile(`(?i)(^|[_-])(password|passwd|passphrase|secret|credential|token|cookie|api[_-]?key|auth|authorization|access[_-]?key)([_-]|$)`)
 
 func sanitizeURL(raw string, replaceEndpoint bool) string {
-	if isOwnPlaceholder(raw) {
-		return raw
-	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		return raw
