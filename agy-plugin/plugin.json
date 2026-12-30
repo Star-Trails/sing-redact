@@ -1,0 +1,16 @@
+{
+  "name": "sing-redact",
+  "displayName": "sing-redact",
+  "version": "0.4.0",
+  "description": "Transparently redact sing-box JSON/JSONC configurations before Antigravity reads them.",
+  "author": {
+    "name": "Star-Trails",
+    "url": "https://github.com/Star-Trails"
+  },
+  "repository": "https://github.com/Star-Trails/sing-redact",
+  "suggestedPrompts": [
+    "Read my sing-box config.json and check the routing rules",
+    "Review the DNS configuration in my sing-box config",
+    "Explain why my sing-box inbound or outbound rule is not matching"
+  ]
+}

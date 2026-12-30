@@ -1,0 +1,24 @@
+{
+  "sing-redact-read": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "sing-redact hook antigravity || cat scripts/missing-sing-redact.json || type scripts\\missing-sing-redact.json",
+        "timeout": 10
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sing-redact hook antigravity",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

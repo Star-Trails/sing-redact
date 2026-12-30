@@ -106,6 +106,7 @@ jobs:
           mkdir -p "${PACKAGE_NAME}"
           cp "sing-redact${{ matrix.ext }}" "${PACKAGE_NAME}/"
           cp ../README.md ../LICENSE "${PACKAGE_NAME}/"
+          cp -R ../agy-plugin "${PACKAGE_NAME}/agy-plugin"
           if [ "${{ matrix.archive }}" = "zip" ]; then
             zip -r "${PACKAGE_NAME}.zip" "${PACKAGE_NAME}"
             sha256sum "${PACKAGE_NAME}.zip" > "${PACKAGE_NAME}.zip.sha256"
