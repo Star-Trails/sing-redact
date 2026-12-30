@@ -120,6 +120,7 @@ func parseOperation(object map[string]any) (Operation, error) {
 
 func Apply(root *jsonx.Value, operations []Operation) ([]report.Finding, error) {
 	mapper := NewMapper()
+	labels := make(jsonx.PathLabels)
 	findings := make([]report.Finding, 0, len(operations))
 	for _, operation := range operations {
 		if operation.Kind != "value" {
@@ -130,7 +131,7 @@ func Apply(root *jsonx.Value, operations []Operation) ([]report.Finding, error) 
 			return nil, fmt.Errorf("redaction path no longer exists: %s", jsonx.FormatPath(operation.Path))
 		}
 		if mapper.replace(operation.Action, value) {
-			findings = append(findings, report.Finding{Category: operation.Category, Path: jsonx.FormatPath(operation.Path)})
+			findings = append(findings, report.Finding{Category: operation.Category, Path: labels.Format(operation.Path)})
 		}
 	}
 	for _, operation := range operations {
@@ -157,7 +158,7 @@ func Apply(root *jsonx.Value, operations []Operation) ([]report.Finding, error) 
 		}
 		replacement = collisionSafeKey(parent, memberIndex, replacement)
 		parent.Obj[memberIndex].Key = replacement
-		findings = append(findings, report.Finding{Category: operation.Category, Path: jsonx.FormatPath(operation.Path)})
+		findings = append(findings, report.Finding{Category: operation.Category, Path: labels.Format(operation.Path)})
 	}
 	return report.Dedupe(findings), nil
 }

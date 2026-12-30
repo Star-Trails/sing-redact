@@ -10,6 +10,40 @@ import (
 	"github.com/Star-Trails/sing-redact/internal/jsonx"
 )
 
+func TestCredentialCoverage(t *testing.T) {
+	inputs := []string{
+		`{"outbounds":[{"type":"hysteria","auth_str":"fake-auth","obfs":"fake-obfs"}]}`,
+		`{"inbounds":[{"type":"hysteria","users":[{"auth":"VEVTVA=="},{"auth_str":"fake-auth"}]}]}`,
+		`{"endpoints":[{"type":"openconnect","form_entries":[{"name":"password","value":"fake-answer"}]}]}`,
+		`{"headers":{"X-Signature":["fake-sig"]},"extra_headers":{"x-amz-signature":"fake-sig"}}`,
+		`{"url":"https://test.invalid/file?sig=fake-sig&X-Amz-Signature=fake-sig&Signature=fake-sig"}`,
+		`{"inbounds":[{"type":"socks","users":[{"username":"fake-account"}]}]}`,
+	}
+	for _, mode := range []string{"credentials", "share", "strict"} {
+		for _, input := range inputs {
+			var out, log bytes.Buffer
+			a := App{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &log}
+			if code := a.Run([]string{"--stdin", "--check", "--mode", mode}); code != 1 {
+				t.Errorf("%s check returned %d for %s", mode, code, input)
+			}
+			out.Reset()
+			a.Stdin = strings.NewReader(input)
+			if code := a.Run([]string{"--stdin", "--stdout", "--mode", mode}); code != 0 || strings.Contains(out.String(), "fake-") || strings.Contains(out.String(), "VEVTVA==") {
+				t.Errorf("%s returned %d: %s %s", mode, code, &out, &log)
+			}
+		}
+	}
+}
+
+func TestReportHidesMapKeys(t *testing.T) {
+	input := `{"predefined":{"fake-host.invalid":["10.1.1.2"],"fake-other.invalid":["10.1.1.3"]},"interface_address":{"fake-if":["10.1.1.1"]},"handshake_for_server_name":{"fake-sni.invalid":{"server":"origin.invalid"}}}`
+	var out, log bytes.Buffer
+	a := App{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &log}
+	if code := a.Run([]string{"--stdin", "--stdout", "--mode", "strict", "--report"}); code != 0 || strings.Contains(log.String()+out.String(), "fake-") || strings.Count(log.String(), "predefined") != 2 {
+		t.Fatalf("unexpected output: %d %s %s", code, &out, &log)
+	}
+}
+
 func TestStdoutContainsOnlySanitizedJSON(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer

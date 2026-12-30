@@ -2,11 +2,10 @@ package redact
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
-)
 
-var sensitiveQueryKey = regexp.MustCompile(`(?i)(^|[_-])(password|passwd|passphrase|secret|credential|token|cookie|api[_-]?key|auth|authorization|access[_-]?key)([_-]|$)`)
+	"github.com/Star-Trails/sing-redact/internal/credential"
+)
 
 func sanitizeURL(raw string, replaceEndpoint bool) string {
 	parsed, err := url.Parse(raw)
@@ -18,9 +17,12 @@ func sanitizeURL(raw string, replaceEndpoint bool) string {
 		parsed.User = nil
 		changed = true
 	}
-	query := parsed.Query()
+	query, err := url.ParseQuery(parsed.RawQuery)
+	if err != nil {
+		return "https://redacted.example/"
+	}
 	for key := range query {
-		if sensitiveQueryKey.MatchString(key) {
+		if credential.SensitiveQueryKey(key) {
 			query.Set(key, "<REDACTED:SECRET>")
 			changed = true
 		}

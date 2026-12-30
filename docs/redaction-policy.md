@@ -28,6 +28,12 @@ The jq policy classifies values using the complete JSON path, root section, pare
 
 | JSON path / context | Field | Risk category | Modes | Replacement | Official source |
 |---|---|---|---|---|---|
+| Hysteria inbound users and outbounds | `auth`, `auth_str`, string `obfs` | authentication and obfuscation passwords | all | secret | [Hysteria](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/hysteria.go) |
+| OpenConnect | `form_entries[].value` | login form answers | all | secret | [OpenConnect](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/openconnect.go) |
+| HTTP headers and URL queries | `sig`, `signature`, `X-Signature`, `X-Amz-Signature` | request signature | all | secret | HTTP clients and signed URLs |
+| Inbound users | `users[].username` | login identity | all | identity | [Inbound users](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/simple.go) |
+| TUN | `include_interface`, `exclude_interface`, `include_uid`, `exclude_uid`, `include_uid_range`, `exclude_uid_range`, `include_android_user` | local identity | share/strict | identity, zero or `0:0` | [TUN](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/tun.go) |
+| Log, transport and routing | `log.output`, `transport.host`, `override_address` | local path or endpoint | share/strict | path or endpoint | [Schema](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/docs/schema.json) |
 | NetBird | `setup_key`, `management_url`, `extra_dns_labels` | credential, endpoint, identity | setup key in all modes, others in share/strict | credential, URL, domain | [NetBird](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/netbird.go) |
 | IKEv2 and SSTP | server `key`, EAP `identity`, `local_id`, `remote_id`, `host`, `dns`, `wins`, `split_dns_domains` | private key, identity, network | key and EAP identity in all modes, others in share/strict | key, identity, network | [IKEv2](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/ikev2.go), [SSTP](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/sstp.go) |
 | Tailcat and Tailscale | `derp_map_url`, `derp_servers`, `server_public_key`, `server_disco_key`, `verify_client_key` | endpoint, fingerprint | servers in share/strict, public keys in strict | URL, endpoint, fingerprint | [Tailcat](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/tailcat.go) |

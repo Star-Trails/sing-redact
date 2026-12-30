@@ -40,6 +40,24 @@ func stringAt(t *testing.T, root *jsonx.Value, path ...any) string {
 	return value.Str
 }
 
+func TestNetworkAndLocalIdentity(t *testing.T) {
+	input := `{"log":{"output":"/home/fake-log"},"inbounds":[{"type":"tun","include_interface":["fake-if"],"exclude_interface":"fake-other","include_uid":[1234],"exclude_uid":2345,"include_uid_range":["3000:4000"],"exclude_uid_range":"5000:6000","loopback_address":["10.0.0.1"]}],"route":{"rules":[{"override_address":"fake-route.invalid"}]},"outbounds":[{"transport":{"type":"http","host":["fake-host.invalid"]}}],"endpoints":[{"type":"openvpn-client","auth":"SHA256"}]}`
+	for _, mode := range []Mode{ModeCredentials, ModeShare, ModeStrict} {
+		_, out := sanitize(t, input, mode)
+		for _, literal := range []string{"fake-log", "fake-if", "fake-other", "fake-route", "fake-host", "1234", "2345", "3000:4000", "5000:6000"} {
+			if strings.Contains(out, literal) != (mode == ModeCredentials) {
+				t.Errorf("%s mishandled %s", mode, literal)
+			}
+		}
+		if strings.Contains(out, "10.0.0.1") != (mode != ModeStrict) || !strings.Contains(out, "SHA256") {
+			t.Errorf("unexpected %s output: %s", mode, out)
+		}
+		if _, again := sanitize(t, out, mode); again != out {
+			t.Errorf("%s is not idempotent", mode)
+		}
+	}
+}
+
 func TestBetaEndpoints(t *testing.T) {
 	input := `{"endpoints":[
 		{"type":"netbird","tag":"nb","setup_key":"user-123","management_url":"https://mgmt.invalid","extra_dns_labels":["private-label"],"name":"vpn0"},
@@ -165,6 +183,14 @@ func TestSensitiveObjectKeysAndCollision(t *testing.T) {
 	}
 	if strings.Contains(output, "my-secret-domain.example") || strings.Contains(output, "origin.example") {
 		t.Fatalf("strict object-key redaction leaked input: %s", output)
+	}
+}
+
+func TestSignedURL(t *testing.T) {
+	input := `{"url":"https://test.invalid/path?%73ig=mock1&sig=mock2&keep=yes","server_url":"https://test.invalid/?sig=mock%ZZ"}`
+	root, out := sanitize(t, input, ModeCredentials)
+	if strings.Contains(out, "mock") || !strings.Contains(stringAt(t, root, "url"), "keep=yes") || stringAt(t, root, "server_url") != "https://redacted.example/" {
+		t.Fatalf("unexpected signed URL output: %s", out)
 	}
 }
 

@@ -6,10 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strconv"
 	"strings"
 
+	moejson "github.com/MoeForge/moego/json"
+	"github.com/MoeForge/moego/regexp"
 	"github.com/tailscale/hujson"
 )
 
@@ -164,14 +165,16 @@ func (v *Value) Clone() *Value {
 
 func (v *Value) MarshalIndent() ([]byte, error) {
 	var output bytes.Buffer
-	if err := encodeValue(&output, v, 0); err != nil {
+	encoder := moejson.NewEncoder(&output)
+	encoder.SetEscapeHTML(false)
+	if err := encodeValue(&output, encoder, v, 0); err != nil {
 		return nil, err
 	}
 	output.WriteByte('\n')
 	return output.Bytes(), nil
 }
 
-func encodeValue(output *bytes.Buffer, value *Value, depth int) error {
+func encodeValue(output *bytes.Buffer, encoder *moejson.Encoder, value *Value, depth int) error {
 	if value == nil {
 		return errors.New("nil JSON value")
 	}
@@ -183,8 +186,7 @@ func encodeValue(output *bytes.Buffer, value *Value, depth int) error {
 	case Number:
 		output.WriteString(value.Num.String())
 	case String:
-		encoded := marshalJSONString(value.Str)
-		output.Write(encoded)
+		return writeJSONString(output, encoder, value.Str)
 	case Array:
 		if len(value.Arr) == 0 {
 			output.WriteString("[]")
@@ -193,7 +195,7 @@ func encodeValue(output *bytes.Buffer, value *Value, depth int) error {
 		output.WriteString("[\n")
 		for index, child := range value.Arr {
 			writeIndent(output, depth+1)
-			if err := encodeValue(output, child, depth+1); err != nil {
+			if err := encodeValue(output, encoder, child, depth+1); err != nil {
 				return err
 			}
 			if index+1 < len(value.Arr) {
@@ -211,10 +213,11 @@ func encodeValue(output *bytes.Buffer, value *Value, depth int) error {
 		output.WriteString("{\n")
 		for index, member := range value.Obj {
 			writeIndent(output, depth+1)
-			encodedKey := marshalJSONString(member.Key)
-			output.Write(encodedKey)
+			if err := writeJSONString(output, encoder, member.Key); err != nil {
+				return err
+			}
 			output.WriteString(": ")
-			if err := encodeValue(output, member.Value, depth+1); err != nil {
+			if err := encodeValue(output, encoder, member.Value, depth+1); err != nil {
 				return err
 			}
 			if index+1 < len(value.Obj) {
@@ -230,12 +233,15 @@ func encodeValue(output *bytes.Buffer, value *Value, depth int) error {
 	return nil
 }
 
-func marshalJSONString(value string) []byte {
-	encoded, _ := json.Marshal(value)
-	encoded = bytes.ReplaceAll(encoded, []byte(`\u003c`), []byte("<"))
-	encoded = bytes.ReplaceAll(encoded, []byte(`\u003e`), []byte(">"))
-	return bytes.ReplaceAll(encoded, []byte(`\u0026`), []byte("&"))
+func writeJSONString(output *bytes.Buffer, encoder *moejson.Encoder, value string) error {
+	if err := encoder.Encode(value); err != nil {
+		return err
+	}
+	// Encode appends a newline. The surrounding object or array owns spacing.
+	output.Truncate(output.Len() - 1)
+	return nil
 }
+
 func writeIndent(output *bytes.Buffer, depth int) {
 	output.WriteString(strings.Repeat("  ", depth))
 }
@@ -289,11 +295,33 @@ func (v *Value) ParentObject(path []any) (*Value, string, bool) {
 var simpleJSONPathKey = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*$`)
 
 func FormatPath(path []any) string {
+	return PathLabels(nil).Format(path)
+}
+
+// PathLabels assigns opaque numbers to private map keys within one report.
+// Without a label map, diagnostics use a wildcard instead.
+type PathLabels map[string]int
+
+func (labels PathLabels) Format(path []any) string {
 	var result strings.Builder
 	result.WriteByte('$')
-	for _, segment := range path {
+	for index, segment := range path {
 		switch typed := segment.(type) {
 		case string:
+			if index > 0 {
+				switch path[index-1] {
+				case "predefined", "interface_address", "handshake_for_server_name":
+					if labels == nil {
+						result.WriteString("[*]")
+					} else {
+						if labels[typed] == 0 {
+							labels[typed] = len(labels) + 1
+						}
+						fmt.Fprintf(&result, `["entry-%d"]`, labels[typed])
+					}
+					continue
+				}
+			}
 			if simpleJSONPathKey.MatchString(typed) {
 				result.WriteByte('.')
 				result.WriteString(typed)

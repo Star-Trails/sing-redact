@@ -31,7 +31,7 @@ The executable:
 - **Structure & Graph Preservation**: Preserves object key ordering, array ordering, value types, ports, tags, ALPN, multiplexing, and routing graph references.
 - **Deterministic Placeholder Mapping**: Replaces endpoints and identities with stable, RFC-reserved documentation values (`redacted.example`, `192.0.2.1`, etc.).
 - **Atomic File Writing**: Writes via a synced temporary file with platform-native atomic replacement (`MoveFileExW` on Windows, POSIX `os.Rename` on macOS/Linux).
-- **Defense-in-Depth Audit**: Performs a second-stage residual secret scan before writing to ensure nothing was missed.
+- **Residual secret scan**: Checks the output for known credential fields and suspicious strings before writing. Review custom fields, tags and transport paths before sharing.
 
 ---
 
@@ -116,6 +116,10 @@ sing-redact config.json --mode strict
 ---
 
 ## What Remains Visible
+
+All modes mask Hysteria `auth`, `auth_str` and `obfs`, OpenConnect form answers, inbound authentication usernames and signatures in headers and URL query parameters. OpenVPN `auth` names an algorithm and stays visible.
+
+`share` and `strict` also mask `log.output`, transport hosts, address overrides, interface filters and TUN UID filters. `strict` masks TUN loopback addresses. Reports use labels such as `entry-1` for DNS host, interface and ShadowTLS server-name map keys.
 
 | Field / Category | `credentials` | `share` (default) | `strict` |
 |---|:---:|:---:|:---:|

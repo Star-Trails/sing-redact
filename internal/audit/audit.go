@@ -3,9 +3,10 @@ package audit
 import (
 	"math"
 	"net/url"
-	"regexp"
 	"strings"
 
+	"github.com/MoeForge/moego/regexp"
+	"github.com/Star-Trails/sing-redact/internal/credential"
 	"github.com/Star-Trails/sing-redact/internal/jsonx"
 	"github.com/Star-Trails/sing-redact/internal/report"
 )
@@ -16,7 +17,7 @@ var (
 	obviousJWT            = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
 	highEntropy           = regexp.MustCompile(`^[A-Za-z0-9+/=_-]+$`)
 	secretKey             = regexp.MustCompile(`(?i)(^|_)(password|passwd|passphrase|secret|credential|token|cookie|private_key|pre_shared_key|static_key|client_key|account_key|auth_key|api_key|access_key_secret|security_token|zone_token|origin_ca_key|mac_key|pin|psk|userkey)(_|$)`)
-	sensitiveQ            = regexp.MustCompile(`(?i)(^|[_-])(password|passwd|passphrase|secret|credential|token|cookie|api[_-]?key|auth|authorization|access[_-]?key)([_-]|$)`)
+	sensitiveHeader       = regexp.MustCompile(`(?i)authorization|credential|password|passwd|secret|token|api[-_]?key|cookie|signature|(^|[-_])sig($|[-_])`)
 	secretPrefix          = regexp.MustCompile(`(?i)^(sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AKIA[A-Z0-9]{16}|tskey-[a-z0-9_-]{16,}|cf[a-z0-9_-]{24,})$`)
 )
 
@@ -32,10 +33,10 @@ func walk(value *jsonx.Value, path []any, container, mode string, findings *[]re
 		for _, member := range value.Obj {
 			memberPath := appendPath(path, member.Key)
 			normalized := strings.ReplaceAll(strings.ToLower(member.Key), "-", "_")
-			if (isSensitiveField(normalized) || (normalized == "key" && isIKEv2Server(value))) && hasUnredactedScalar(member.Value) {
+			if isSensitiveField(normalized, container, value) && hasUnredactedScalar(member.Value) {
 				*findings = append(*findings, report.Finding{Category: "CREDENTIAL_REMAINS", Path: jsonx.FormatPath(memberPath)})
 			}
-			if isHeaderContainer(container) && isSensitiveHeader(member.Key) && hasUnredactedScalar(member.Value) {
+			if isHeaderContainer(container) && sensitiveHeader.MatchString(member.Key) && hasUnredactedScalar(member.Value) {
 				*findings = append(*findings, report.Finding{Category: "AUTHORIZATION_REMAINS", Path: jsonx.FormatPath(memberPath)})
 			}
 			walk(member.Value, memberPath, member.Key, mode, findings)
@@ -111,25 +112,27 @@ func pathContains(path []any, expected string) bool {
 	return false
 }
 
-func isIKEv2Server(value *jsonx.Value) bool {
-	kind, ok := value.At([]any{"type"})
-	return ok && kind.Str == "ikev2-server"
-}
-
-func isSensitiveField(key string) bool {
+func isSensitiveField(key, container string, parent *jsonx.Value) bool {
+	switch key {
+	case "auth_str", "setup_key":
+		return true
+	case "value":
+		return container == "form_entries" || container == "forms"
+	case "key", "auth", "obfs":
+		if key == "auth" && container == "users" {
+			return true
+		}
+		kind, ok := parent.At([]any{"type"})
+		return ok && ((key == "key" && kind.Str == "ikev2-server") || (key != "key" && kind.Str == "hysteria"))
+	}
 	if key == "public_key" || key == "certificate_public_key_sha256" || key == "client_certificate_public_key_sha256" || key == "key_type" || key == "key_direction" || key == "host_key_algorithms" {
 		return false
 	}
-	return key == "setup_key" || secretKey.MatchString(key)
+	return secretKey.MatchString(key)
 }
 
 func isHeaderContainer(value string) bool {
 	return strings.EqualFold(value, "headers") || strings.EqualFold(value, "extra_headers")
-}
-
-func isSensitiveHeader(key string) bool {
-	normalized := strings.ToLower(strings.ReplaceAll(key, "-", "_"))
-	return strings.Contains(normalized, "authorization") || strings.Contains(normalized, "credential") || strings.Contains(normalized, "password") || strings.Contains(normalized, "passwd") || strings.Contains(normalized, "secret") || strings.Contains(normalized, "token") || strings.Contains(normalized, "api_key") || strings.Contains(normalized, "cookie")
 }
 
 func hasUnredactedScalar(value *jsonx.Value) bool {
@@ -164,10 +167,14 @@ func urlContainsCredential(raw string) bool {
 	if parsed.User != nil {
 		return true
 	}
-	for key, values := range parsed.Query() {
-		if sensitiveQ.MatchString(key) {
+	query, err := url.ParseQuery(parsed.RawQuery)
+	if err != nil {
+		return true
+	}
+	for key, values := range query {
+		if credential.SensitiveQueryKey(key) {
 			for _, value := range values {
-				if !isPlaceholder(value) {
+				if value != "<REDACTED:SECRET>" {
 					return true
 				}
 			}

@@ -15,7 +15,7 @@ def is_placeholder($value):
 
 def is_sensitive_header($key):
   ($key | test("(?i)^(authorization|proxy-authorization|cookie|set-cookie|x-api-key|api-key|x-auth-token|x-access-token)$")) or
-  ($key | test("(?i)(authorization|credential|password|passwd|secret|token|api[-_]?key|cookie)"));
+  ($key | test("(?i)(authorization|credential|password|passwd|secret|token|api[-_]?key|cookie|signature|(^|[-_])sig($|[-_]))"));
 
 def header_decision($mode; $container; $key):
   if member(($container | ascii_downcase); ["headers", "extra_headers"]) then
@@ -67,13 +67,14 @@ def is_reality_context($path; $parent):
   ((($parent | type) == "object") and ($parent | has("reality")) and ($parent.reality != null));
 
 def is_auth_username($path; $key; $parent):
-  (($key == "username") and member(root_section($path); ["outbounds", "endpoints"])) or
+  (($key == "username") and (member(root_section($path); ["outbounds", "endpoints"]) or path_has($path; "users"))) or
   (($key == "user") and (root_section($path) == "outbounds")) or
   (($key == "username") and path_has($path; "dns01_challenge")) or
   (($key == "device_id") and path_has($path; "token")) or
   (($key == "access_key_id") or ($key == "key_id"));
 
 def is_local_path($path; $key; $parent):
+  (($key == "output") and (root_section($path) == "log")) or
   ($key | test("(_path|_directory|_directory_path)$")) or
   member($key; ["data_directory", "state_directory", "taildrop_directory", "directory", "external_ui", "dhcp_lease_files", "executable_path", "usages_path"]) or
   (($key == "path") and (
@@ -89,7 +90,8 @@ def is_share_identity($path; $key):
   member($key; [
     "username", "user", "auth_user", "email", "hostname", "local_hostname", "source_hostname",
     "device_id", "device_unique_id", "subdomain", "system_interface_name", "interface_name",
-    "bind_interface", "default_interface"
+    "bind_interface", "default_interface", "include_interface", "exclude_interface",
+    "include_uid", "exclude_uid", "include_android_user"
   ]) or
   (($key == "name") and path_has($path; "users"));
 
@@ -118,7 +120,7 @@ def is_strict_network($key): member($key; [
   "source_ip_cidr", "ip_cidr", "query_client_subnet", "client_subnet", "interface_address",
   "network_interface_address", "default_interface_address", "address", "addresses", "allowed_ips",
   "route_address", "route_exclude_address", "peer_address", "peer_address_ipv6", "dns_address",
-  "relay_server_static_endpoints", "stun_servers"
+  "relay_server_static_endpoints", "stun_servers", "loopback_address"
 ]);
 
 def is_strict_process($key): member($key; ["process_name", "process_path", "process_path_regex"]);
@@ -142,6 +144,9 @@ def field_decision($mode; $path; $container; $key0; $value; $parent):
   normalize_key($key0) as $key |
   (header_decision($mode; $container; $key0) // content_decision($value)) as $early |
   if $early != null then $early
+  elif ($key == "auth_str" or ($key == "auth" and (parent_type($parent) == "hysteria" or $container == "users")) or
+        ($key == "obfs" and parent_type($parent) == "hysteria" and leafish($value)) or
+        ($key == "value" and member($container; ["form_entries", "forms"]))) then {action:"SECRET", category:"CREDENTIAL"}
   elif ($key == "key" and parent_type($parent) == "ikev2-server") then {action:"PRIVATE_KEY", category:"PRIVATE_KEY"}
   elif ($key == "setup_key" and leafish($value)) then {action:"CREDENTIAL", category:"CREDENTIAL"}
   elif ($key == "identity" and root_section($path) == "endpoints") then {action:"IDENTITY", category:"IDENTITY"}
@@ -170,13 +175,14 @@ def field_decision($mode; $path; $container; $key0; $value; $parent):
   elif $container == "dns_search_domain" then {action:"DOMAIN", category:"IDENTITY"}
   elif ($key == "derp_servers" and ($value | type) == "string") or ($container == "derp_servers" and $key == "server") then {action:"ENDPOINT", category:"ENDPOINT"}
   elif ($key == "name" and root_section($path) == "endpoints" and ($path | length) == 2) then {action:"IDENTITY", category:"IDENTITY"}
-  elif ($key == "host" and parent_type($parent) == "sstp-client") then {action:"ENDPOINT", category:"ENDPOINT"}
+  elif $key == "override_address" or ($key == "host" and (parent_type($parent) == "sstp-client" or $container == "transport")) then {action:"ENDPOINT", category:"ENDPOINT"}
   elif ($key == "dns" and root_section($path) == "endpoints") or member($key; ["wins", "allowed_routes"]) then {action:"NETWORK", category:"LOCAL_NETWORK"}
   elif member($key; ["extra_dns_labels", "split_dns_domains", "search_domains"]) and root_section($path) == "endpoints" then {action:"DOMAIN", category:"IDENTITY"}
   elif member($key; ["local_id", "remote_id"]) then {action:"IDENTITY", category:"IDENTITY"}
   elif $key == "gateway_mac_address" then {action:"MAC", category:"IDENTITY"}
   elif (($key == "server") and is_endpoint_server($path; $parent)) then {action:"ENDPOINT", category:"ENDPOINT"}
   elif member($key; ["exit_node", "relay_server_static_endpoints", "stun_servers"]) then {action:"ENDPOINT", category:"ENDPOINT"}
+  elif member($key; ["include_uid_range", "exclude_uid_range"]) then {action:"UID_RANGE", category:"IDENTITY"}
   elif is_share_identity($path; $key) then {action:"IDENTITY", category:"IDENTITY"}
   elif is_local_path($path; $key; $parent) then {action:"PATH", category:"PATH"}
   elif is_wifi_or_mac($key) then

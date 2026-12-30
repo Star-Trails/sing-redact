@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/MoeForge/moego/regexp"
 	"github.com/Star-Trails/sing-redact/internal/jsonx"
 )
 
@@ -242,6 +242,8 @@ func (m *Mapper) replace(action string, value *jsonx.Value) bool {
 		replacement = "<REDACTED:FINGERPRINT>"
 	case "IDENTITY":
 		replacement = m.identity(original)
+	case "UID_RANGE":
+		replacement = "0:0"
 	case "PROCESS":
 		replacement = m.process(original)
 	case "PACKAGE":

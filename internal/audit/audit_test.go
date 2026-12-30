@@ -32,6 +32,16 @@ func TestScanFindsResidualSecretsWithoutValues(t *testing.T) {
 	}
 }
 
+func TestScanProtocolCredentials(t *testing.T) {
+	root, err := jsonx.Parse([]byte(`{"outbounds":[{"type":"hysteria","auth":"VEVTVA==","auth_str":"mock","obfs":"mock"}],"endpoints":[{"type":"openvpn-client","auth":"SHA256"},{"form_entries":[{"value":"mock"}]}],"headers":{"X-Signature":"mock"},"url":"https://test.invalid/?sig=user-123"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findings := Scan(root, "share"); len(findings) != 6 {
+		t.Fatalf("unexpected findings: %v", findings)
+	}
+}
+
 func TestScanBetaCredentials(t *testing.T) {
 	root, err := jsonx.Parse([]byte(`{"endpoints":[{"type":"netbird","setup_key":"user-123"},{"type":"ikev2-server","key":["raw"]}],"key":"public"}`))
 	if err != nil {

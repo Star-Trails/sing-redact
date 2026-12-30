@@ -1,9 +1,46 @@
 package jsonx
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
+
+func BenchmarkJSON(b *testing.B) {
+	data, err := os.ReadFile("../../testdata/all-sensitive.json")
+	if err != nil {
+		b.Fatal(err)
+	}
+	root, err := Parse(data)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("Parse", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := Parse(data); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("Write", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := root.MarshalIndent(); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+	b.Run("RoundTrip", func(b *testing.B) {
+		for b.Loop() {
+			v, err := Parse(data)
+			if err != nil {
+				b.Fatal(err)
+			}
+			if _, err := v.MarshalIndent(); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
 
 func TestParseJSONCAndPreserveObjectOrder(t *testing.T) {
 	input := []byte(`{
@@ -32,6 +69,22 @@ func TestParseJSONCAndPreserveObjectOrder(t *testing.T) {
 	}
 	if _, err = Parse(output); err != nil {
 		t.Fatalf("serialized output is not valid JSON: %v", err)
+	}
+}
+
+func TestMarshalPreservesLiteralEscapes(t *testing.T) {
+	input := `{"\\u003c":"\\u003e\\u0026<&>","number":9007199254740993}`
+	root, err := Parse([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := root.MarshalIndent()
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := Parse(data)
+	if err != nil || again.Obj[0].Key != `\u003c` || again.Obj[0].Value.Str != `\u003e\u0026<&>` || again.Obj[1].Value.Num.String() != "9007199254740993" {
+		t.Fatalf("invalid round trip: %s (%v)", data, err)
 	}
 }
 
