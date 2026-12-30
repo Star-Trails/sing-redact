@@ -60,11 +60,11 @@ Download the latest release for your architecture and place it in your `PATH`:
 
 ```bash
 # Example for Linux (x86_64)
-curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.2.2/sing-redact-v0.2.2-linux-amd64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.2.2-linux-amd64/sing-redact
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.3.0/sing-redact-v0.3.0-linux-amd64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.3.0-linux-amd64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 
 # Example for macOS (Apple Silicon)
-curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.2.2/sing-redact-v0.2.2-darwin-arm64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.2.2-darwin-arm64/sing-redact
+curl -fsSL https://github.com/Star-Trails/sing-redact/releases/download/v0.3.0/sing-redact-v0.3.0-darwin-arm64.tar.gz | tar -xz --strip-components=1 sing-redact-v0.3.0-darwin-arm64/sing-redact
 sudo mv sing-redact /usr/local/bin/
 ```
 
