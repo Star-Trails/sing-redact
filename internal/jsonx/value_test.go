@@ -47,7 +47,7 @@ func TestParseJSONCAndPreserveObjectOrder(t *testing.T) {
 		// comment
 		"z": 1,
 		"a": [true,],
-		# hash comment
+		# hash comment /home/example/config.json
 		"path": "/dns-query",
 	}`)
 	value, err := Parse(input)

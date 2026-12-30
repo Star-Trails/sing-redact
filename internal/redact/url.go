@@ -9,10 +9,17 @@ import (
 
 func sanitizeURL(raw string, replaceEndpoint bool) string {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+	if err != nil || parsed.Scheme == "" {
+		if replaceEndpoint || strings.Contains(raw, "://") {
+			return "https://redacted.example/"
+		}
 		return raw
 	}
 	changed := false
+	if credential.SensitiveFragment(parsed.Fragment) {
+		parsed.Fragment, parsed.RawFragment = "", ""
+		changed = true
+	}
 	if parsed.User != nil {
 		parsed.User = nil
 		changed = true

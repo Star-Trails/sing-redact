@@ -13,11 +13,11 @@ import (
 
 var (
 	credentialPlaceholder = regexp.MustCompile(`^<REDACTED:(PASSWORD|PRIVATE_KEY|PSK|KEY|SECRET|TOKEN|COOKIE|AUTHORIZATION|CREDENTIAL|PATH)>$`)
-	privateKeyPEM         = regexp.MustCompile(`-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----`)
+	privateKeyPEM         = regexp.MustCompile(`-----BEGIN (?:[A-Z0-9]+ )?PRIVATE KEY-----`)
 	obviousJWT            = regexp.MustCompile(`^eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
 	highEntropy           = regexp.MustCompile(`^[A-Za-z0-9+/=_-]+$`)
 	secretKey             = regexp.MustCompile(`(?i)(^|_)(password|passwd|passphrase|secret|credential|token|cookie|private_key|pre_shared_key|static_key|client_key|account_key|auth_key|api_key|access_key_secret|security_token|zone_token|origin_ca_key|mac_key|pin|psk|userkey)(_|$)`)
-	sensitiveHeader       = regexp.MustCompile(`(?i)authorization|credential|password|passwd|secret|token|api[-_]?key|cookie|signature|(^|[-_])sig($|[-_])`)
+	sensitiveHeader       = regexp.MustCompile(`(?i)^x-auth$|authorization|credential|password|passwd|secret|token|api[-_]?key|cookie|signature|(^|[-_])sig($|[-_])`)
 	secretPrefix          = regexp.MustCompile(`(?i)^(sk-[a-z0-9_-]{16,}|gh[pousr]_[a-z0-9]{20,}|github_pat_[a-z0-9_]{20,}|AKIA[A-Z0-9]{16}|tskey-[a-z0-9_-]{16,}|cf[a-z0-9_-]{24,})$`)
 )
 
@@ -51,9 +51,6 @@ func walk(value *jsonx.Value, path []any, container, mode string, findings *[]re
 }
 
 func scanString(value string, path []any, mode string, findings *[]report.Finding) {
-	if isPlaceholder(value) {
-		return
-	}
 	formattedPath := jsonx.FormatPath(path)
 	if privateKeyPEM.MatchString(value) {
 		*findings = append(*findings, report.Finding{Category: "PRIVATE_KEY_REMAINS", Path: formattedPath})
@@ -113,6 +110,10 @@ func pathContains(path []any, expected string) bool {
 }
 
 func isSensitiveField(key, container string, parent *jsonx.Value) bool {
+	switch container {
+	case "predefined", "interface_address", "network_interface_address", "dns_server_address", "dns_search_domain":
+		return false
+	}
 	switch key {
 	case "auth_str", "setup_key":
 		return true
@@ -149,22 +150,9 @@ func hasUnredactedScalar(value *jsonx.Value) bool {
 	return false
 }
 
-func isPlaceholder(value string) bool {
-	if strings.HasPrefix(value, "<REDACTED:") && strings.HasSuffix(value, ">") {
-		return true
-	}
-	if value == "00000000-0000-4000-8000-000000000000" || value == "0000000000000000" || value == "redacted.example" || value == "redacted@example.com" {
-		return true
-	}
-	return strings.HasSuffix(value, ".redacted.example") || strings.HasPrefix(value, "redacted-process") || strings.HasPrefix(value, "com.example.redacted") || strings.HasPrefix(value, "interface-") || strings.HasPrefix(value, "user-") || strings.HasPrefix(value, "wifi-") || strings.HasPrefix(value, "192.0.2.") || strings.HasPrefix(value, "198.51.100.") || strings.HasPrefix(value, "203.0.113.") || strings.HasPrefix(value, "2001:db8:") || strings.HasPrefix(strings.ToLower(value), "02:00:00:00:")
-}
-
 func urlContainsCredential(raw string) bool {
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
-		return false
-	}
-	if parsed.User != nil {
+	if err != nil || parsed.Scheme == "" || parsed.User != nil || credential.SensitiveFragment(parsed.Fragment) {
 		return true
 	}
 	query, err := url.ParseQuery(parsed.RawQuery)

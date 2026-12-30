@@ -333,8 +333,10 @@ func (m *Mapper) privateNetwork(original string) string {
 	return original
 }
 
+var sharedAddressSpace = netip.MustParsePrefix("100.64.0.0/10")
+
 func isPrivateAddress(address netip.Addr) bool {
-	return address.IsPrivate() || address.IsLoopback() || address.IsLinkLocalUnicast() || address.IsUnspecified()
+	return address.IsPrivate() || address.IsLoopback() || address.IsLinkLocalUnicast() || address.IsUnspecified() || sharedAddressSpace.Contains(address.Unmap())
 }
 
 func (m *Mapper) host(original string, preferPlain bool) string {

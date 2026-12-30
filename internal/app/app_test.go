@@ -107,6 +107,14 @@ func TestDefaultOutputAndExplicitOverwrite(t *testing.T) {
 	}
 }
 
+func TestCheckCountsCredentialsOnce(t *testing.T) {
+	var out bytes.Buffer
+	a := App{Stdin: strings.NewReader(`{"password":"mock","private_key":"mock"}`), Stdout: &out, Stderr: &bytes.Buffer{}}
+	if code := a.Run([]string{"--stdin", "--check"}); code != 1 || !strings.HasPrefix(strings.Join(strings.Fields(out.String()), " "), "Credentials: 1 Private keys: 1 ") {
+		t.Fatalf("unexpected check result: %d %s", code, &out)
+	}
+}
+
 func TestCheckExitCodesAndNoOutputFile(t *testing.T) {
 	directory := t.TempDir()
 	inputPath := filepath.Join(directory, "config.json")
@@ -142,7 +150,7 @@ func TestVersionReportsExactPolicySnapshot(t *testing.T) {
 	if code := application.Run([]string{"--version"}); code != 0 {
 		t.Fatalf("version exit code = %d", code)
 	}
-	for _, expected := range []string{"sing-redact 0.2.0", "sing-box 1.15.0-beta.7", PolicyCommit[:12], PolicySchemaDate} {
+	for _, expected := range []string{"sing-redact 0.2.2", "sing-box 1.15.0-beta.7", PolicyCommit[:12], PolicySchemaDate} {
 		if !strings.Contains(stdout.String(), expected) {
 			t.Fatalf("version output lacks %q: %s", expected, stdout.String())
 		}

@@ -80,7 +80,7 @@ The jq policy classifies values using the complete JSON path, root section, pare
 | Host/device contexts | `hostname`, `local_hostname`, `source_hostname`, `device_id`, `device_unique_id` | device identity | share/strict; auth device ID also credentials | identity placeholder | [OpenConnect](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/openconnect.go), [rules](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/rule.go) |
 | Tailscale endpoint | `auth_key`, `hostname`, `state_directory`, `taildrop_directory`, `system_interface_name`, `advertise_routes` | credential, identity, path, network | auth key: all; rest: share/strict | category placeholder | [Tailscale](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tailscale.go) |
 | Explicit local-file fields | suffix `_path`, `_directory`, `_directory_path`; `dhcp_lease_files`, `external_ui`, local rule-set `path`, cache-file `path`, hosts-file `path` | local environment | share/strict; secret-material paths all | `<REDACTED:PATH>` | [route](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/route.go), [rule set](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/rule_set.go), [experimental](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/experimental.go) |
-| Transport, DoH, API dashboard path | plain `path` | protocol path | none | unchanged | [DNS](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/dns.go), [transport](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/v2ray_transport.go) |
+| Transport and DoH paths | plain `path` | protocol path | none | unchanged | [DNS](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/dns.go), [transport](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/v2ray_transport.go) |
 | WireGuard endpoint | `address`, `allowed_ips` | local/private network | share/strict | reserved address/CIDR placeholder | [WireGuard](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/wireguard.go) |
 | TUN inbound stack options | `address`, `dns_address`, `loopback_address`, `route_address`, `route_exclude_address`, `inet4_address`, `inet6_address` | virtual tunnel stack configuration | retained in credentials and share; anonymized in strict | reserved address/CIDR placeholder | [TUN](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tun.go) |
 | OpenVPN endpoint and bind/interface options | address, peer address, interface names, bind addresses | local network identity | share/strict | reserved network/interface placeholder | [OpenVPN](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/openvpn.go) |
@@ -98,6 +98,14 @@ The jq policy classifies values using the complete JSON path, root section, pare
 | DNS hosts `predefined` object keys and values | host keys and address values | local host identity | private address values: share; keys and all values: strict | deterministic host key and reserved address | [DNS](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/dns.go) |
 | `interface_address` object keys | interface names | local interface identity | share/strict | deterministic `interface-N`, collision checked | [rules](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/rule.go) |
 | Any string not otherwise classified | high-entropy material | suspicious only | all | unchanged; audit finding only | defense-in-depth audit |
+
+## Nested values and local configuration
+
+All modes inspect string elements in arrays and descend into DERP `verify_client_url` objects. They remove URL user information, signed query parameters and fragments containing credentials. Malformed URLs that cannot be parsed safely become `https://redacted.example/`.
+
+`share` and `strict` mask fallback and mesh servers, OpenVPN routes and pushed DNS settings, masquerade locations, dashboard directories, interface addresses and USB device serial numbers. Private source addresses include the shared range `100.64.0.0/10`. A disabled Reality configuration does not exempt the TLS server name.
+
+`strict` also masks DNS record strings, legacy TUN addresses, listeners, controller addresses, allowed origins and plugin options. Transport and DoH paths remain visible. Review custom fields and paths before sharing.
 
 ## Generic fallback allowlist
 

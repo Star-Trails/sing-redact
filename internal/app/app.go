@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	Version          = "0.2.0"
+	Version          = "0.2.2"
 	PolicyVersion    = "sing-box 1.15.0-beta.7"
 	PolicyCommit     = "1914b7044e237153661c19205a4f9f9fc525354d"
 	PolicySchemaDate = "2026-12-28"
@@ -88,13 +88,13 @@ func (a *App) Run(arguments []string) int {
 		return 2
 	}
 	if options.check {
-		originalAudit := audit.Scan(root, string(options.mode))
 		redactions, applyErr := redact.Apply(root, operations)
 		if applyErr != nil {
 			fmt.Fprintf(a.Stderr, "error: analyze configuration: %v\n", applyErr)
 			return 2
 		}
-		findings := report.Dedupe(append(redactions, originalAudit...))
+		// Audit only what remains so a credential is counted once.
+		findings := append(redactions, audit.Scan(root, string(options.mode))...)
 		report.WriteCheck(a.Stdout, findings)
 		if len(findings) > 0 {
 			return 1

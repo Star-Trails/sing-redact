@@ -23,6 +23,7 @@ func stripHashComments(input []byte) []byte {
 				state = stateLineComment
 			case '/':
 				if index+1 < len(output) && output[index+1] == '/' {
+					output[index] = ' '
 					state = stateLineComment
 				} else if index+1 < len(output) && output[index+1] == '*' {
 					state = stateBlockComment
@@ -39,7 +40,7 @@ func stripHashComments(input []byte) []byte {
 		case stateLineComment:
 			if character == '\n' || character == '\r' {
 				state = stateContent
-			} else if output[index] != '/' {
+			} else {
 				output[index] = ' '
 			}
 		case stateBlockComment:

@@ -64,7 +64,7 @@ func WriteCheck(writer io.Writer, findings []Finding) {
 	}
 	for _, finding := range Dedupe(findings) {
 		switch strings.ToUpper(finding.Category) {
-		case "PRIVATE_KEY", "PSK":
+		case "PRIVATE_KEY", "PRIVATE_KEY_REMAINS", "PSK":
 			counts["Private keys"]++
 		case "ENDPOINT", "URL":
 			counts["Endpoints"]++
