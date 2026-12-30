@@ -79,7 +79,7 @@ func (a *App) Run(arguments []string) int {
 	}
 	engine, err := redact.NewEngine()
 	if err != nil {
-		fmt.Fprintf(a.Stderr, "error: initialize embedded policy: %v\n", err)
+		fmt.Fprintf(a.Stderr, "error: initialize redaction engine: %v\n", err)
 		return 2
 	}
 	operations, err := engine.Plan(root, options.mode)

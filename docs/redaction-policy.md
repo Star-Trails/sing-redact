@@ -8,7 +8,7 @@ The policy targets the sing-box release dated 2026-12-28.
 - Configuration documentation: <https://sing-box.sagernet.org/configuration/>
 - Option structs: [`option/`](https://github.com/SagerNet/sing-box/tree/1914b7044e237153661c19205a4f9f9fc525354d/option)
 
-The native Go policy traverses the standardized JSON document in document order with `github.com/MoeForge/moego/ojson` and classifies values using the complete JSON path, root section, parent object, parent `type`, key, and value type. It applies type-preserving replacements, deterministic mappings, URL parsing, ordered serialization via `github.com/MoeForge/moego/json`, and a second in-memory audit without repeated JSON roundtrips. `tag`, `outbound`, `inbound`, `detour`, DNS-server references, rule-set references, HTTP-client references, certificate-provider references, and network-namespace references remain unchanged by default.
+The policy walks the standardised JSON document in document order and classifies values using the full JSON path, root section, parent object, parent `type`, key and value kind. Replacements preserve value types and key order, parse URLs with `net/url`, and run a residual audit before writing output. `tag`, `outbound`, `inbound`, `detour`, DNS-server references, rule-set references, HTTP-client references, certificate-provider references and network-namespace references remain unchanged by default.
 
 ## Disclosure modes
 
@@ -18,7 +18,8 @@ The native Go policy traverses the standardized JSON document in document order 
 | Remote proxy/VPN/DNS/NTP endpoint | keep | redact | redact |
 | User, account, device, host identity | mostly keep; redact authentication identities | redact | redact |
 | Local filesystem path and interface identity | keep, except paths to secret material | redact | redact |
-| TLS SNI and public peer fingerprints | keep | keep | redact |
+| Non-Reality TLS `server_name`, `reality.public_key`, `ech.config`, `reserved` | keep | redact | redact |
+| Reality camouflage SNI and public peer keys (`public_key`, `verify_client_key`, `host_key`) | keep | keep | redact |
 | Route/DNS literal domains, IPs, processes, packages | keep | keep except local identity | redact/anonymize |
 | Ports, protocol, transport, routing graph, tags | keep | keep | keep |
 
@@ -28,16 +29,16 @@ The native Go policy traverses the standardized JSON document in document order 
 
 | JSON path / context | Field | Risk category | Modes | Replacement | Official source |
 |---|---|---|---|---|---|
-| Hysteria inbound users and outbounds | `auth`, `auth_str`, string `obfs` | authentication and obfuscation passwords | all | secret | [Hysteria](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/hysteria.go) |
-| OpenConnect | `form_entries[].value` | login form answers | all | secret | [OpenConnect](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/openconnect.go) |
+| Hysteria inbound users and outbounds | `auth`, `auth_str`, string `obfs` | authentication and obfuscation passwords | all | secret | [Hysteria](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/hysteria.go) |
+| OpenConnect | `form_entries[].value` | login form answers | all | secret | [OpenConnect](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/openconnect.go) |
 | HTTP headers and URL queries | `sig`, `signature`, `X-Signature`, `X-Amz-Signature` | request signature | all | secret | HTTP clients and signed URLs |
-| Inbound users | `users[].username` | login identity | all | identity | [Inbound users](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/simple.go) |
-| TUN | `include_interface`, `exclude_interface`, `include_uid`, `exclude_uid`, `include_uid_range`, `exclude_uid_range`, `include_android_user` | local identity | share/strict | identity, zero or `0:0` | [TUN](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/tun.go) |
-| Log, transport and routing | `log.output`, `transport.host`, `override_address` | local path or endpoint | share/strict | path or endpoint | [Schema](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/docs/schema.json) |
-| NetBird | `setup_key`, `management_url`, `extra_dns_labels` | credential, endpoint, identity | setup key in all modes, others in share/strict | credential, URL, domain | [NetBird](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/netbird.go) |
-| IKEv2 and SSTP | server `key`, EAP `identity`, `local_id`, `remote_id`, `host`, `dns`, `wins`, `split_dns_domains` | private key, identity, network | key and EAP identity in all modes, others in share/strict | key, identity, network | [IKEv2](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/ikev2.go), [SSTP](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/sstp.go) |
-| Tailcat and Tailscale | `derp_map_url`, `derp_servers`, `server_public_key`, `server_disco_key`, `verify_client_key` | endpoint, fingerprint | servers in share/strict, public keys in strict | URL, endpoint, fingerprint | [Tailcat](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/tailcat.go) |
-| Route and DNS rules | `gateway_mac_address`, `dns_server_address`, `dns_search_domain` | local network | share/strict | mask values and keep DNS tags | [Rules](https://github.com/SagerNet/sing-box/blob/v1.15.0-beta.7/option/rule.go) |
+| Inbound users | `users[].username` | login identity | all | identity | [Inbound users](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/simple.go) |
+| TUN | `include_interface`, `exclude_interface`, `include_uid`, `exclude_uid`, `include_uid_range`, `exclude_uid_range`, `include_android_user` | local identity | share/strict | identity, zero or `0:0` | [TUN](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tun.go) |
+| Log, transport and routing | `log.output`, `transport.host`, `override_address` | local path or endpoint | share/strict | path or endpoint | [Schema](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/docs/schema.json) |
+| NetBird | `setup_key`, `management_url`, `extra_dns_labels` | credential, endpoint, identity | setup key in all modes, others in share/strict | credential, URL, domain | [NetBird](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/netbird.go) |
+| IKEv2 and SSTP | server `key`, EAP `identity`, `local_id`, `remote_id`, `host`, `dns`, `wins`, `split_dns_domains` | private key, identity, network | key and EAP identity in all modes, others in share/strict | key, identity, network | [IKEv2](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/ikev2.go), [SSTP](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/sstp.go) |
+| Tailcat and Tailscale | `derp_map_url`, `derp_servers`, `server_public_key`, `server_disco_key`, `verify_client_key` | endpoint, fingerprint | servers in share/strict, public keys in strict | URL, endpoint, fingerprint | [Tailcat](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tailcat.go) |
+| Route and DNS rules | `gateway_mac_address`, `dns_server_address`, `dns_search_domain` | local network | share/strict | mask values and keep DNS tags | [Rules](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/rule.go) |
 | Any scalar leaf; allowlist excludes public/fingerprint metadata | `password`, `passwd`, `passphrase`, `private_key_passphrase`, `client_key_password`, `mca_key_password` and normalized equivalents | credential | all | `<REDACTED:PASSWORD>` | [schema](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/docs/schema.json), [OpenConnect](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/openconnect.go) |
 | `inbounds[]`, `outbounds[]`, `endpoints[]`, nested `users[]` | `uuid` | authentication identity | all | `00000000-0000-4000-8000-000000000000` | [VLESS](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/vless.go), [VMess](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/vmess.go), [TUIC](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tuic.go) |
 | `**.reality` | `short_id` | authentication identity | all | valid zero hex, preserving list length | [TLS](https://github.com/SagerNet/sing-box/blob/1914b7044e237153661c19205a4f9f9fc525354d/option/tls.go) |
@@ -109,11 +110,11 @@ All modes inspect string elements in arrays and descend into DERP `verify_client
 
 ## Generic fallback allowlist
 
-The normalized-key fallback does **not** treat these as secrets solely by name: `public_key`, `certificate_public_key_sha256`, `client_certificate_public_key_sha256`, `key_type`, `key_direction`, `host_key_algorithms`, `server_port`, `server_ports`, `listen_port`, `port`, `tag`, `outbound`, `inbound`, `detour`, `rule_set`, `http_client`, `certificate_provider`, and network-namespace references. Mode-specific strict rules may still redact public keys and fingerprints.
+The normalized-key fallback does **not** treat these as secrets solely by name: `public_key`, `certificate_public_key_sha256`, `client_certificate_public_key_sha256`, `key_type`, `key_direction`, `host_key_algorithms`, `verify_client_key`, `server_port`, `server_ports`, `listen_port`, `port`, and `relay_server_port`. Reference keys (`tag`, `outbound`, `inbound`, `detour`, `rule_set`, `http_client`, `certificate_provider`, and network-namespace references) do not match the secret-key fallback pattern and remain unchanged. Mode-specific strict rules may still redact public keys and fingerprints.
 
 ## Safe placeholders
 
-- IPv4: `192.0.2.1` onward within documentation ranges
+- IPv4: `192.0.2.0/24`, `198.51.100.0/24` and `203.0.113.0/24` (RFC 5737), overflowing into `198.18.0.0/15` (RFC 2544) and then `0.0.0.0`
 - IPv4 CIDR: `192.0.2.0/24`
 - IPv6: `2001:db8::1`
 - IPv6 CIDR: `2001:db8::/32`

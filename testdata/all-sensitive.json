@@ -1,5 +1,5 @@
 {
-  // sing-box testing 1.14-style configuration with intentional secrets.
+  // Synthetic sing-box configuration with intentional placeholder secrets.
   "$schema": "https://sing-box.sagernet.org/schema.json",
   "dns": {
     "servers": [
