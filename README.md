@@ -114,6 +114,11 @@ Cross-compile for any supported target (`linux`, `darwin`, `windows` × `amd64`,
 CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o dist/sing-redact.exe ./cmd/sing-redact
 ```
 
+## Dependencies
+
+- [`github.com/MoeForge/moego`](https://github.com/MoeForge/moego) (`ojson`, `json`, `regexp`) for JSON parsing, traversal, encoding and pattern matching.
+- [`github.com/tailscale/hujson`](https://github.com/tailscale/hujson) for standardising JSONC comments and trailing commas.
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Independent community tool; not affiliated with or endorsed by SagerNet or the sing-box project.
