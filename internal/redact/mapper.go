@@ -194,7 +194,7 @@ func (m *Mapper) replace(action string, value *jsonx.Value) bool {
 		return false
 	}
 	if value.Kind == jsonx.Number {
-		if memberAction(action, "IDENTITY", "FINGERPRINT", "NETWORK") && value.Num.String() != "0" {
+		if memberAction(action, "IDENTITY", "FINGERPRINT", "NETWORK", "SECRET", "CREDENTIAL", "PASSWORD", "TOKEN", "PSK", "PRIVATE_KEY", "KEY", "COOKIE", "AUTHORIZATION") && value.Num.String() != "0" {
 			value.Num = "0"
 			return true
 		}

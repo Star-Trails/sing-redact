@@ -196,7 +196,7 @@ func headerDecision(mode Mode, container, key string) (decision, bool) {
 func isSecretAllowlisted(key string) bool {
 	switch key {
 	case "public_key", "certificate_public_key_sha256", "client_certificate_public_key_sha256",
-		"key_type", "key_direction", "host_key_algorithms", "server_port", "server_ports",
+		"key_type", "key_direction", "host_key_algorithms", "verify_client_key", "server_port", "server_ports",
 		"listen_port", "port", "relay_server_port":
 		return true
 	}
@@ -333,6 +333,9 @@ func isAuthUsername(path []any, key string) bool {
 }
 
 func isLocalPath(path []any, key string, parent *objectContext) bool {
+	if key == "dashboard" && rootSection(path) == "services" && parent.getType() == "api" {
+		return true
+	}
 	if key == "pid_file" || (key == "cache_file" && pathHas(path, "clash_api")) {
 		return true
 	}

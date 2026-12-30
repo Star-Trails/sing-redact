@@ -12,6 +12,7 @@ import (
 
 func TestCredentialCoverage(t *testing.T) {
 	inputs := []string{
+		`{"outbounds":[{"type":"hysteria","auth":[84,69,83,84]}]}`,
 		`{"outbounds":[{"type":"hysteria","auth_str":"fake-auth","obfs":"fake-obfs"}]}`,
 		`{"inbounds":[{"type":"hysteria","users":[{"auth":"VEVTVA=="},{"auth_str":"fake-auth"}]}]}`,
 		`{"endpoints":[{"type":"openconnect","form_entries":[{"name":"password","value":"fake-answer"}]}]}`,
@@ -196,5 +197,33 @@ func TestShareModeAllowsExpectedHighEntropyPublicMaterial(t *testing.T) {
 	}
 	if strings.Contains(stderr.String(), "SUSPICIOUS_HIGH_ENTROPY") {
 		t.Fatalf("wireguard share reported public key: %s", stderr.String())
+	}
+}
+
+func TestDERPVerifyClientKeyAllowed(t *testing.T) {
+	const publicKey = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	input := `{"services":[{"type":"derp","verify_client_key":["` + publicKey + `"]}]}`
+	for _, mode := range []string{"credentials", "share", "strict"} {
+		var stdout, stderr bytes.Buffer
+		application := &App{
+			Stdin:  strings.NewReader(input),
+			Stdout: &stdout,
+			Stderr: &stderr,
+		}
+		if code := application.Run([]string{"--stdin", "--stdout", "--mode", mode}); code != 0 {
+			t.Fatalf("%s exit code = %d, stderr = %s", mode, code, stderr.String())
+		}
+		if strings.Contains(stderr.String(), "CREDENTIAL_REMAINS") || strings.Contains(stderr.String(), "SUSPICIOUS_HIGH_ENTROPY") {
+			t.Fatalf("%s unexpected audit stderr: %s", mode, stderr.String())
+		}
+		if mode == "strict" {
+			if strings.Contains(stdout.String(), publicKey) || !strings.Contains(stdout.String(), "<REDACTED:FINGERPRINT>") {
+				t.Fatalf("strict did not redact verify_client_key: %s", stdout.String())
+			}
+		} else {
+			if !strings.Contains(stdout.String(), publicKey) {
+				t.Fatalf("%s did not retain verify_client_key: %s", mode, stdout.String())
+			}
+		}
 	}
 }
