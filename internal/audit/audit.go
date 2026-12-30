@@ -138,6 +138,8 @@ func isHeaderContainer(value string) bool {
 
 func hasUnredactedScalar(value *jsonx.Value) bool {
 	switch value.Kind {
+	case jsonx.Number:
+		return value.Num.String() != "0"
 	case jsonx.String:
 		return value.Str != "" && !credentialPlaceholder.MatchString(value.Str)
 	case jsonx.Array:

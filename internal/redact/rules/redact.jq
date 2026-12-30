@@ -76,6 +76,7 @@ def is_auth_username($path; $key; $parent):
   (($key == "access_key_id") or ($key == "key_id"));
 
 def is_local_path($path; $key; $parent):
+  ($key == "dashboard" and root_section($path) == "services" and parent_type($parent) == "api") or
   ($key == "pid_file" or ($key == "cache_file" and path_has($path; "clash_api"))) or
   (($key == "output") and (root_section($path) == "log")) or
   ($key | test("(_path|_directory|_directory_path)$")) or

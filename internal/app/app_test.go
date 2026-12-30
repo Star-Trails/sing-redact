@@ -12,6 +12,7 @@ import (
 
 func TestCredentialCoverage(t *testing.T) {
 	inputs := []string{
+		`{"outbounds":[{"type":"hysteria","auth":[84,69,83,84]}]}`,
 		`{"outbounds":[{"type":"hysteria","auth_str":"fake-auth","obfs":"fake-obfs"}]}`,
 		`{"inbounds":[{"type":"hysteria","users":[{"auth":"VEVTVA=="},{"auth_str":"fake-auth"}]}]}`,
 		`{"endpoints":[{"type":"openconnect","form_entries":[{"name":"password","value":"fake-answer"}]}]}`,
